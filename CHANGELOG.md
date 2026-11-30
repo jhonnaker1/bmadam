@@ -3,7 +3,8 @@
 ## 0.1.0 – 2026-11-29
 
 The first BMAdam: adamcore on the Pi, from BMTRS80 0.1.0 and BMTI994A's
-frame by frame front end.
+frame by frame front end. Thanks to Thomas Cherryhomes for adamcore, the
+emulator it runs, and for FujiNet.
 
 - The Coleco ADAM and the ColecoVision (with or without the Opcode Super
   Game Module), with adamcore (Thomas Cherryhomes, GPL 3) built from its

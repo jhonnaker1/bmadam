@@ -19,6 +19,13 @@ based on [BMC64](https://github.com/randyrossi/bmc64) by Randy Rossi. The
 emulator is adamcore; the kernel, display, sound, network and web UI come
 from those projects.
 
+**Thanks to [Thomas Cherryhomes](https://github.com/tschak909)**, whose
+[adamcore](https://github.com/tschak909/adamcore) is the emulator BMAdam
+runs: a clean-room Coleco ADAM and ColecoVision core written from Coleco's
+documentation, which made this port possible. Thomas Cherryhomes also
+started [FujiNet](https://fujinet.online/), whose FujiNet-PC BMAdam
+connects to.
+
 BMAdam wouldn't be possible without the work behind the open source
 projects it builds on. Thanks to their authors and contributors for making
 it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
