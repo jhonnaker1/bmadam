@@ -1,78 +1,67 @@
-# BMTRS80
+# BMAdam
 
-BMTRS80 is a bare metal TRS-80 emulator for the Raspberry Pi. It runs
-[SDLTRS](https://codeberg.org/JenGun/SDLTRS), Jens Guenther's and Mark
-Grebe's SDL port of Tim Mann's [xtrs](https://tim-mann.org/xtrs.html),
-directly on the hardware, with no Linux underneath, the same way
-[BMC64](https://github.com/randyrossi/bmc64) does for the Commodore 64,
+BMAdam is a bare metal Coleco ADAM and ColecoVision emulator for the
+Raspberry Pi. It runs [adamcore](https://github.com/tschak909/adamcore),
+Thomas Cherryhomes's emulator core, directly on the hardware, with no Linux
+underneath, the same way [BMC64](https://github.com/randyrossi/bmc64) does
+for the Commodore 64,
 [BMA800XL](https://github.com/aminch/bma800xl) for the Atari 800XL,
 [BMCoco](https://github.com/jhonnaker1/bmcoco) for the Tandy Color Computer,
 [BMApple2](https://github.com/jhonnaker1/bmapple2) for the Apple II,
-[BMAtariST](https://github.com/jhonnaker1/bmatarist) for the Atari ST and
-[BMTI994A](https://github.com/jhonnaker1/bmti994a) for the TI-99/4A.
+[BMAtariST](https://github.com/jhonnaker1/bmatarist) for the Atari ST,
+[BMTI994A](https://github.com/jhonnaker1/bmti994a) for the TI-99/4A and
+[BMTRS80](https://github.com/jhonnaker1/bmtrs80) for the TRS-80.
 
-BMTRS80 is based on BMTI994A, which is based on BMAtariST, BMApple2 and
-BMCoco, which is based on [BMA800XL](https://github.com/aminch/bma800xl)
-by Adam Minchinton, which is based on
-[BMC64](https://github.com/randyrossi/bmc64) by Randy Rossi. The emulator is
-replaced by SDLTRS; the kernel, display, sound, network and web UI come
+BMAdam is based on BMTRS80 and BMTI994A, which come from BMAtariST,
+BMApple2 and BMCoco, which is based on
+[BMA800XL](https://github.com/aminch/bma800xl) by Adam Minchinton, which is
+based on [BMC64](https://github.com/randyrossi/bmc64) by Randy Rossi. The
+emulator is adamcore; the kernel, display, sound, network and web UI come
 from those projects.
 
-BMTRS80 wouldn't be possible without the work behind the open source
+BMAdam wouldn't be possible without the work behind the open source
 projects it builds on. Thanks to their authors and contributors for making
 it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 
-- Emulates the TRS-80 **Model I, Model III, Model 4 and Model 4P**, and
-  SDLTRS's clones (the EACA Video Genie and Genie III, the LNW80, the
-  Prologica CP-500 and others), with SDLTRS's Z80, its video (64x16 and
-  80x24 text, and its hi-res graphics boards), floppy disk controllers,
-  hard disks, cassette and sound
-- Floppy disks in drives :0 to :3 (JV1, JV3 and DMK images), written as the
-  TRS-80 writes; hard disks, cassettes (`.cas`, `.cpt`, `.wav`) and
-  programs (`.cmd`, loaded and run)
-- The Model 4P needs no Tandy ROM: SDLTRS's free boot ROM (Peter
-  Cervasio's, from xtrs) starts LS-DOS 6.3.1 from a disk
-- Disks and programs on the SD card or on up to three USB sticks
-- USB keyboards with the TRS-80's keys where an American keyboard has them;
-  USB gamepads or joysticks wired to the GPIO header as the TRS-80's
-  joystick; USB mice for programs that use SDLTRS's mouse driver
-- Saved states: ten slots, the whole machine
+- Emulates the **Coleco ADAM** (EOS, SmartWriter, and what starts from its
+  drives) and the **ColecoVision**, each with or without the Opcode Super
+  Game Module, with adamcore's Z80, TMS9928A video and SN76489 sound
+- Disk drives 1 to 4 (`.dsk` images) and the data drive (`.ddp` data
+  packs), read and written as the ADAM does: the computer reset starts the
+  ADAM from them, as the real one does, or SmartWriter
+- ColecoVision cartridges (`.col`, `.rom`, `.bin`), including the big
+  bank switched (MegaCart) homebrew games up to 1 MB
+- Disks, data packs and cartridges on the SD card or on up to three USB
+  sticks
+- USB keyboards as the ADAM's keyboard (F1 to F6 its Smart Keys); USB
+  gamepads or joysticks wired to the GPIO header as the hand controllers,
+  with the keypad on the gamepad's buttons or the numeric keypad; or the
+  keyboard as hand controller 1 (F11)
 - No shutdown needed: just switch it off
-- A menu (F12) in the Model 4's characters on a green screen: disks,
-  programs and cassettes, saved states, the model, the joystick, the
-  monitor's colour, video, sound and network; and SDLTRS's own menu (F7)
-  for everything else
+- A menu (F12): cartridge, disks and data pack, the reset switches, ADAM
+  or ColecoVision, the hand controllers, video, sound and network
 - Optional Ethernet or Wi-Fi with BMC64's web UI: manage the SD card from a
-  browser and start disks and programs
+  browser and start disks, data packs and cartridges
+- [FujiNet](https://fujinet.online/): FujiNet-PC on another computer
+  connects over the network and its devices join the ADAM's (its CONFIG
+  program, disks from its SD folder or TNFS servers, network devices)
 
-## The TRS-80's ROMs
+## The ROMs
 
-The Model I, III and 4 start from Tandy's ROMs, which are copyrighted and
-not included. Copy your own into the card's `roms` folder: `level2.rom`
-(the Model I) and `model3.rom` (the Model III and 4), or MAME's
-`trs80l2` and `trs80m3` sets unzipped, which BMTRS80 puts together into
-those files when it starts. See [docs/ROMS.txt](docs/ROMS.txt).
+Coleco's ROMs are copyrighted and not included. Copy your own into the
+card's `roms` folder: the ColecoVision's BIOS (`OS7.ROM`), and for the ADAM
+its `EOS.ROM` and `WRITER.ROM` (SmartWriter), or MAME's `adam` set
+unzipped, which BMAdam reads as it is. A ColecoVision needs only the
+BIOS. See [docs/ROMS.txt](docs/ROMS.txt).
 
-The Model 4P needs none.
+## The drives
 
-## Disk operating systems
-
-Each model starts its own DOS by itself: when drive :0 is empty (or holds
-another model's), BMTRS80 puts the model's in it from the card's `disks`
-folder. Roy Soltoff and William Schroeder let anyone redistribute LDOS and
-LS-DOS ([Tim Mann's site](https://tim-mann.org/misosys.html)):
-
-| Model     | DOS                                        | On the card |
-|-----------|--------------------------------------------|-------------|
-| Model I   | LDOS 5.3.1 (`ld1-531.dsk`)                 | Yes |
-| Model III | LDOS 5.3.1 (`ld3-531.dsk`)                 | Yes |
-| Model 4   | LDOS 5.3.1 (`ld3-531.dsk`), in its Model III mode | Yes |
-| Model 4P  | LS-DOS 6.3.1 (`ld4-631.dsk`)               | No |
-
-LS-DOS 6.3.1 isn't on the card because its disk also has Microsoft's Model
-4 BASIC: get the Model 4 disk image (`ld4-631.zip`) from Tim Mann's site
-and put `ld4-631.dsk` in the `disks` folder. Their dates end in 2011
-(LDOS shows 2026 as 1926).
+The ADAM's disk drives and data drive are devices on AdamNet, its network
+of peripherals. adamcore leaves them to a FujiNet; BMAdam adds them to it
+(a patch, [src/patches](src/patches/README.md)), serving the blocks
+from image files on the card: `.dsk` disk images as ADAM emulators and
+FujiNet keep them (their sectors 5:1 interleaved) and `.ddp` data packs,
+256 blocks of 1K. What the ADAM writes goes straight to the file.
 
 ## Supported hardware
 
@@ -80,11 +69,11 @@ Every Pi the family runs on: the **Raspberry Pi 4 Model B and Pi 400**
 (`kernel8-rpi4.img`, 64-bit), the **Raspberry Pi 5, Pi 500 and Pi 500+**
 (`kernel_2712.img`, 64-bit), the **Raspberry Pi 3 Model B, B+ and A+ and
 the Pi Zero 2 W** (`kernel8-32.img`), the **Pi 2 Model B** (`kernel7.img`)
-and the **Pi Zero and Zero W** (`kernel.img`). The TRS-80's Z80 at 1.77 to
-4 MHz is light work. It has been run on a Pi 5 and a Pi 4, every model
-at full speed; the Pi Zero, Zero 2 W, 2 and 3 haven't been tried yet. The
-menu shows the speed, as a percentage of the real machine's. On the Pi 4 and 5 the display runs at
-60 Hz, and the CRT effect and smooth scaling are drawn by the 3D GPU. See
+and the **Pi Zero and Zero W** (`kernel.img`). The ADAM's Z80 at 3.58 MHz
+is light work. It has been run on a Pi 5, at full speed; the Pi Zero,
+Zero 2 W, 2, 3 and 4 haven't been tried yet. The menu shows the speed, as a percentage of the real
+machine's. On the Pi 4 and 5 the display runs at the ADAM's 59.92 Hz, and
+the CRT effect and smooth scaling are drawn by the 3D GPU. See
 [docs/PI4.md](docs/PI4.md) and [docs/PI5.md](docs/PI5.md).
 
 ## Getting started
@@ -92,31 +81,40 @@ menu shows the speed, as a percentage of the real machine's. On the Pi 4 and 5 t
 1. Format an SD card as FAT32.
 2. Copy the contents of a release zip (or of `build/sdcard/` after building)
    to the root of the card.
-3. Copy your ROMs to the card's `roms` folder, and `ld4-631.dsk` to `disks`
-   for the Model 4P (see above).
-4. Boot the Pi with a USB keyboard connected. The first time, it is a Model
-   I starting LDOS 5.3.1 if `level2.rom` is there, and otherwise a Model
-   4P starting LS-DOS. Press **F12** for the menu: *Machine* changes the
-   model (and its DOS), *Disks* puts disks in the drives.
+3. Copy your ROMs to the card's `roms` folder (see above), and disks, data
+   packs and cartridges to the `disks`, `datapacks` and `cartridges`
+   folders.
+4. Boot the Pi with a USB keyboard connected: the ADAM starts SmartWriter.
+   Press **F12** for the menu: *Disks and Data Pack* puts a disk or data
+   pack in and starts the ADAM from it, *Cartridge* starts a cartridge,
+   *Machine* makes it a ColecoVision.
 
 ## Keys
 
-| Key           | On the TRS-80                                            |
-|---------------|----------------------------------------------------------|
-| F12           | BMTRS80's menu                                           |
-| F7            | SDLTRS's menu (models, memory, clones, hard disks...)    |
-| Esc           | Break                                                    |
-| Home, Delete  | Clear                                                    |
-| Arrow keys    | The arrow keys                                           |
-| F1 to F3      | The Model III and 4's F1 to F3 (on a Model I: _ \ ])     |
-| Left Ctrl     | Ctrl (Model 4), Clear (Model III)                        |
-| F10           | The reset button (Shift+F10 switches it off and on)      |
-| F11           | SDLTRS's list of its keys                                |
+| Key                  | On the ADAM                                       |
+|----------------------|---------------------------------------------------|
+| F12                  | BMAdam's menu                                     |
+| F11                  | The keyboard is the ADAM's or hand controller 1   |
+| F1 to F6             | The Smart Keys I to VI                            |
+| F7, F8, F9, F10      | WILD CARD, UNDO, MOVE/COPY, STORE/GET             |
+| Home                 | HOME                                              |
+| Insert, Delete, End  | INSERT, DELETE, CLEAR                             |
+| Page Down            | PRINT                                             |
+| Esc                  | ESCAPE/WP                                         |
+| Caps Lock            | LOCK                                              |
+| The numeric keypad   | Hand controller 1's keypad (* and - are *, / and + are #) |
 
-Gamepads are the joystick: the left stick or D-pad moves, **A** or **B**
-fires, **X** types Space, **Y** and **Start** Enter. **Home**, or
-**Select+Start** together, opens the menu, where the D-pad moves, **A**
-chooses and **B** goes back.
+The keyboard is hand controller 1 on a ColecoVision and while an ADAM
+runs a cartridge (F11 otherwise): the arrow keys move it, **Space** or
+**Left Ctrl** is the left button, **Left Alt** or **Left Shift** the right
+one, the digits are the keypad, **-** its * and **=** its #. As the ADAM's
+keyboard, the digits press the keypad's too.
+
+Gamepads are the hand controllers: the left stick or D-pad moves, **A** is
+the left button and **B** the right, **X** and **Start** are 1 on the
+keypad, **Y** 2, **L** * and **R** #. **Home**, or **Select+Start**
+together, opens the menu, where the D-pad moves, **A** chooses and **B**
+goes back.
 
 See the [User Guide](docs/USER_GUIDE.md) for all the details, including the
 options in `cmdline.txt` and the GPIO joystick wiring. All the documents are
@@ -132,39 +130,38 @@ builds everything (the kernels for all the boards; `./build_sdcard.sh pi4`
 builds one) and stages the SD card files in `build/sdcard/`. It works on
 Linux and macOS. See [docs/BUILDING.md](docs/BUILDING.md).
 
-BMTRS80 can also run on a PC, in a simulator, for testing and debugging
+BMAdam can also run on a PC, in a simulator, for testing and debugging
 (with gdb, lldb or strace), and live in a web page: see
 [docs/SIMULATOR.md](docs/SIMULATOR.md).
 
 ## How it fits together
 
 ```
-src/main.cpp, kernel.cpp   Circle kernel: USB, GPIO, SD card; runs SDLTRS on core 1
+src/main.cpp, kernel.cpp   Circle kernel: USB, GPIO, SD card; runs the ADAM on core 1
 src/fbl.cpp                Display (dispmanx layer, optional CRT shader), from BMC64
 src/vchiqsound*.cpp        Sound over HDMI or the headphone jack, from BMC64
 src/network.cpp, webui/    Ethernet / Wi-Fi and the web UI, from BMC64
 src/host.h                 What the kernel offers the emulator
-src/port/platform.c        The front end: starting SDLTRS, its hooks, settings
-src/port/compat/SDL.h      The part of SDL 1.2 SDLTRS uses...
-src/port/sdl_shim.c        ...done on the Pi: surfaces, events, clock, sound
-src/port/screen.c          SDLTRS's screen to the display
+src/port/platform.c        The front end: the frame loop, settings, web UI requests
+src/port/machine.c         The ADAM on adamcore: cartridges (MegaCart), the drives
+src/port/keymap.c          The PC's keyboard as the ADAM's
+src/port/input.c           Hand controllers: gamepads, GPIO joysticks, the keyboard
+src/port/screen.c          The ADAM's picture to the display
 src/port/audio.c           The sound output
-src/port/input.c           Keyboard, mouse, gamepads and GPIO joysticks into SDLTRS
 src/port/roms.c            The ROMs on the card
-src/port/menu.c, osd.c     The menu, drawn in the Model 4's characters
+src/port/menu.c, osd.c     The menu
 src/port/usbsticks.c       USB sticks in the menu's file browser (with fswrap.c)
-src/port/sdltrs.mk         SDLTRS's source list
-third_party/sdltrs         SDLTRS (submodule)
+src/port/adamcore.mk       adamcore's source list
+src/patches/               Changes to Circle, newlib and adamcore
+third_party/adamcore       adamcore (submodule)
 third_party/circle-stdlib  Circle and newlib (submodule)
 src/av/, src/v3d/, src/kms Shared Pi 4/5 video, GPU and display drivers
 tools/hostsim              Runs the emulator port on a PC for testing
 ```
 
-SDLTRS is used unmodified: everything specific to BMTRS80 is in `src/`.
-
 ## Licence
 
-BMTRS80 is free software under the GNU General Public License version 3;
+BMAdam is free software under the GNU General Public License version 3;
 see [LICENSE](LICENSE). It includes software from other projects under
-their own licences (SDLTRS under the BSD 2-Clause licence, with xtrs's
-notices); see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+their own licences (adamcore under the GPL version 3 or later); see
+[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

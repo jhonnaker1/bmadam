@@ -1,32 +1,32 @@
 # Third-Party Software
 
-BMTRS80 incorporates software and other materials from third-party projects. Third-party components remain subject to their respective copyright and license terms.
+BMAdam incorporates software and other materials from third-party projects. Third-party components remain subject to their respective copyright and license terms.
 
-The original copyright, license, and attribution notices supplied with these components are retained with their source where applicable. The notices and licences for code BMTRS80 adapts from other projects are in [`sdcard/licenses/`](../sdcard/licenses/), which becomes the `licenses` folder of the SD card.
+The original copyright, license, and attribution notices supplied with these components are retained with their source where applicable. The notices and licences for code BMAdam adapts from other projects are in [`sdcard/licenses/`](../sdcard/licenses/), which becomes the `licenses` folder of the SD card.
 
-## SDLTRS
+## adamcore
 
-BMTRS80 incorporates [SDLTRS](https://codeberg.org/JenGun/SDLTRS), the TRS-80 Model I/III/4/4P emulator by Jens Guenther, from Mark Grebe's SDL port of Tim Mann's [xtrs](https://tim-mann.org/xtrs.html), under the BSD 2-Clause licence, with xtrs's notices (Clarendon Hill Software's and Timothy P. Mann's, an MIT-style licence). The `third_party/sdltrs` submodule is SDLTRS's Codeberg repository at commit `783d52e` (2026-11-23, after release 1.2.35).
+BMAdam incorporates [adamcore](https://github.com/tschak909/adamcore), the Coleco ADAM and ColecoVision emulator core by Thomas Cherryhomes, under the GNU General Public License version 3 or later. adamcore's author describes it as a clean-room implementation, written from Coleco's ADAM Technical Reference Manual, chip data sheets and the author's own AdamNet references, without reference to other emulators' source code. The `third_party/adamcore` submodule is its GitHub repository at commit `813632b` (2026-11-16). Its notice is in [`sdcard/licenses/adamcore.txt`](../sdcard/licenses/adamcore.txt).
 
-BMTRS80 builds SDLTRS's sources unmodified, as its SDL 1.2 version without X, without its `main.c`, its Z80 debugger and its X11 clipboard code ([`src/port/sdltrs.mk`](../src/port/sdltrs.mk)), against an SDL 1.2 header of BMTRS80's own ([`src/port/compat/SDL.h`](../src/port/compat/SDL.h), with SDL 1.2's names and values) implemented by [`src/port/sdl_shim.c`](../src/port/sdl_shim.c). The menu's font ([`src/port/font_trs.h`](../src/port/font_trs.h)) is the Model 4's characters from SDLTRS's `trs_chars.c`.
+BMAdam builds adamcore's sources without its POSIX and Windows network code ([`src/port/adamcore.mk`](../src/port/adamcore.mk)), with changes of its own ([`src/patches/adamcore_*.diff`](../src/patches/README.md)): AdamNet's disk and data pack drives, which adamcore forwards to a FujiNet, can be served by the host instead; an empty keyboard answers with a NAK; the ADAM's I/O ports are decoded by their top three bits, as the hardware is (as MAME's ADAM driver models it; no MAME code is used); and the Super Game Module's sound chip can be fitted to an ADAM. BMAdam's drives ([`src/port/machine.c`](../src/port/machine.c)) follow the ADAM Technical Reference Manual (the DCB layout and the block size) and the disk image layout [FujiNet](https://github.com/FujiNetWIFI/fujinet-firmware)'s ADAM disk code reads (GPL 3; no code is used); the MegaCart bank switching there follows its published description. The ADAM's keyboard codes ([`src/port/keymap.c`](../src/port/keymap.c)) are from the manual's keyboard table.
 
-Compiled into SDLTRS are a free Model 4P boot ROM written by Peter W. Cervasio for xtrs (an MIT-style licence), xtrs's stand-in ROM, and the Exatron Stringy Floppy's ROM, which SDLTRS's source says is believed to be in the public domain. Their notices, with SDLTRS's and xtrs's, are in [`sdcard/licenses/sdltrs.txt`](../sdcard/licenses/sdltrs.txt).
+BMAdam's FujiNet link is adamcore's own (its `boip.c`), on the host's TCP connections ([`src/port/adamcore_net.c`](../src/port/adamcore_net.c)); listening for FujiNet-PC (`host_tcp_listen()` in [`src/network.cpp`](../src/network.cpp) and the simulator) is BMApple2's. [FujiNet-PC](https://github.com/FujiNetWIFI/fujinet-firmware) (GPL 3) is a separate program the user runs; none of its code is in BMAdam.
 
-## The TRS-80's ROMs, LDOS and LS-DOS
+## The ADAM's ROMs
 
-Tandy's ROMs (Microsoft's BASIC is in them) are not included: the user supplies them (see [ROMS.txt](ROMS.txt)). BMTRS80 reads them under SDLTRS's file names or the chips' names in [MAME](https://www.mamedev.org/)'s `trs80l2`, `trs80m3`, `trs80m4` and `trs80m4p` sets; no MAME code is used.
+Coleco's ROMs (the ColecoVision's OS 7, the ADAM's EOS and SmartWriter) are not included: the user supplies them (see [ROMS.txt](ROMS.txt)). BMAdam reads them under the names ADAM emulators use or the chips' names in [MAME](https://www.mamedev.org/)'s `adam` and `coleco` sets; no MAME code is used.
 
-LDOS 5.3.1 for the Model I and III (`ld1-531.zip`, `ld3-531.zip` from [Tim Mann's Misosys page](https://tim-mann.org/misosys.html)) is on the SD card, in its `disks` folder ([`tools/get_ldos.sh`](../tools/get_ldos.sh) fetches it and checks it): Roy Soltoff and William Schroeder each grant free permission to everyone to download, use and redistribute it, provided their notice is retained; it is in [`licenses/ldos.txt`](../sdcard/licenses/README.txt) on the card.
+## BMTRS80
 
-LS-DOS 6.3.1 for the Model 4 is not included. Roy Soltoff and William Schroeder let anyone download, use and redistribute it ([Tim Mann's Misosys page](https://tim-mann.org/misosys.html)), but its disk image also has Microsoft's Model 4 BASIC and the Model 4P's `MODELA/III` file (with Microsoft's Model III BASIC), which they don't own. The PC tests fetch it from Tim Mann's site to boot it.
+BMAdam is based on [BMTRS80](https://github.com/jhonnaker1/bmtrs80), the bare metal TRS-80 emulator for the Raspberry Pi, under the GNU General Public License version 3: its repository, with its kernel, display, sound, network, web UI and test harness code.
 
 ## BMTI994A
 
-BMTRS80 is based on [BMTI994A](https://github.com/jhonnaker1/bmti994a), the bare metal TI-99/4A emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI, menu and test harness code is used here.
+BMTRS80 is based on [BMTI994A](https://github.com/jhonnaker1/bmti994a), the bare metal TI-99/4A emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI and test harness code is used here, and BMAdam's front end (`src/port/`: its frame loop, screen, sound, menu and on-screen display, with BMTI994A's menu font) is BMTI994A's, made for adamcore.
 
 ## BMAtariST
 
-BMTI994A, and so BMTRS80, is based on [BMAtariST](https://github.com/jhonnaker1/bmatarist), the bare metal Atari ST emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI, menu and test harness code is used here.
+BMTI994A, and so BMTRS80 and BMAdam, are based on [BMAtariST](https://github.com/jhonnaker1/bmatarist), the bare metal Atari ST emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI, menu and test harness code is used here.
 
 ## BMApple2
 
@@ -42,19 +42,19 @@ BMCoco is a fork of [BMA800XL](https://github.com/aminch/bma800xl), the bare met
 
 ## circle-stdlib
 
-BMTRS80 uses the [circle-stdlib project](https://github.com/smuehlst/circle-stdlib), v21, which includes [Circle](https://github.com/rsta2/circle) by Rene Stange and the newlib C library.
+BMAdam uses the [circle-stdlib project](https://github.com/smuehlst/circle-stdlib), v21, which includes [Circle](https://github.com/rsta2/circle) by Rene Stange and the newlib C library.
 
-See [`third_party/circle-stdlib/`](https://github.com/smuehlst/circle-stdlib/tree/v21) for the version used by BMTRS80 and its accompanying copyright and license information. newlib's notices are in [`sdcard/licenses/newlib.txt`](../sdcard/licenses/newlib.txt) and [`sdcard/licenses/libgloss.txt`](../sdcard/licenses/libgloss.txt).
+See [`third_party/circle-stdlib/`](https://github.com/smuehlst/circle-stdlib/tree/v21) for the version used by BMAdam and its accompanying copyright and license information. newlib's notices are in [`sdcard/licenses/newlib.txt`](../sdcard/licenses/newlib.txt) and [`sdcard/licenses/libgloss.txt`](../sdcard/licenses/libgloss.txt).
 
 The Raspberry Pi 4 and Pi 5 HDMI sound ([`src/av/hdmisound.cpp`](../src/av/hdmisound.cpp)) is adapted from Circle's HDMI sound driver, under Circle's GNU General Public License version 3 or later.
 
 ## GCC Runtime
 
-BMTRS80 links runtime code from the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 15.2.rel1 (GCC), under the GNU General Public License version 3 with the GCC Runtime Library Exception 3.1. The toolchain's GCC licence section is in [`sdcard/licenses/GCC-Runtime.txt`](../sdcard/licenses/GCC-Runtime.txt).
+BMAdam links runtime code from the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) 15.2.rel1 (GCC), under the GNU General Public License version 3 with the GCC Runtime Library Exception 3.1. The toolchain's GCC licence section is in [`sdcard/licenses/GCC-Runtime.txt`](../sdcard/licenses/GCC-Runtime.txt).
 
 ## BMC64
 
-BMTRS80 incorporates source code from the [BMC64 project](https://github.com/randyrossi/bmc64) by Randy Rossi and contributors.
+BMAdam incorporates source code from the [BMC64 project](https://github.com/randyrossi/bmc64) by Randy Rossi and contributors.
 
 See [BMC64](https://github.com/randyrossi/bmc64) for its source and its accompanying copyright and license information.
 
@@ -62,35 +62,35 @@ BMC64-derived files retain their original license and attribution notices: the A
 
 ## Raspberry Pi Firmware
 
-BMTRS80 includes the Raspberry Pi boot firmware (`bootcode.bin`, `start.elf`, `fixup.dat`, and for the Raspberry Pi 4 `start4.elf` and `fixup4.dat`) and the Raspberry Pi 4 and Pi 5 device trees from the [Raspberry Pi firmware repository](https://github.com/raspberrypi/firmware).
+BMAdam includes the Raspberry Pi boot firmware (`bootcode.bin`, `start.elf`, `fixup.dat`, and for the Raspberry Pi 4 `start4.elf` and `fixup4.dat`) and the Raspberry Pi 4 and Pi 5 device trees from the [Raspberry Pi firmware repository](https://github.com/raspberrypi/firmware).
 
 Their licences are next to them, in [`sdcard/firmware/`](../sdcard/firmware/) and on the SD card: `LICENCE.broadcom` for the firmware and `COPYING.linux` for the device trees. See the [Raspberry Pi firmware repository](https://github.com/raspberrypi/firmware/tree/master/boot) for more.
 
 ## crt-pi
 
-BMTRS80 uses the crt-pi CRT shader by davej, as included in BMC64, under the GNU General Public License version 2 or later: on the ARM, and compiled for the Raspberry Pi 4 and Pi 5's 3D GPU from [`tools/v3dshader/crt.frag`](../tools/v3dshader/crt.frag). See [`sdcard/licenses/crt-pi.txt`](../sdcard/licenses/crt-pi.txt) and [`sdcard/licenses/GPL-2.0.txt`](../sdcard/licenses/GPL-2.0.txt).
+BMAdam uses the crt-pi CRT shader by davej, as included in BMC64, under the GNU General Public License version 2 or later: on the ARM, and compiled for the Raspberry Pi 4 and Pi 5's 3D GPU from [`tools/v3dshader/crt.frag`](../tools/v3dshader/crt.frag). See [`sdcard/licenses/crt-pi.txt`](../sdcard/licenses/crt-pi.txt) and [`sdcard/licenses/GPL-2.0.txt`](../sdcard/licenses/GPL-2.0.txt).
 
 ## Mesa
 
-BMTRS80 uses the [Mesa 3D graphics library](https://mesa3d.org/)'s Broadcom V3D drivers in three ways. The adapted files, with their copyright notices, and Mesa's MIT licence are in [`sdcard/licenses/Mesa-MIT.txt`](../sdcard/licenses/Mesa-MIT.txt).
+BMAdam uses the [Mesa 3D graphics library](https://mesa3d.org/)'s Broadcom V3D drivers in three ways. The adapted files, with their copyright notices, and Mesa's MIT licence are in [`sdcard/licenses/Mesa-MIT.txt`](../sdcard/licenses/Mesa-MIT.txt).
 
 - **Adapted into the Raspberry Pi 4 and Pi 5 kernels** ([`src/v3d/`](../src/v3d/)): control list packet layouts and packing rules, the rendering job, texture and tile layouts, and the GPU's device facts. The V3D 4.2 (Pi 4) material is from Mesa 26.2.4, the V3D 7.1 (Pi 5) material from Mesa 25.2.8.
 - **Adapted into the shader compiler tool** ([`tools/v3dshader/`](../tools/v3dshader/)): the shader preparation that Mesa's drivers do before compiling. The tool is built on a PC against Mesa 25.2.8 and is not part of the SD card.
-- **As the shader compiler:** the compiled shaders in `src/v3d/` (`shader_*.h`, `shader71_*.h`) are output of Mesa 25.2.8's V3D compiler. Compiling with Mesa doesn't make them Mesa code: the crt-pi shaders are under crt-pi's licence (above), the others are BMTRS80's.
+- **As the shader compiler:** the compiled shaders in `src/v3d/` (`shader_*.h`, `shader71_*.h`) are output of Mesa 25.2.8's V3D compiler. Compiling with Mesa doesn't make them Mesa code: the crt-pi shaders are under crt-pi's licence (above), the others are BMAdam's.
 
 ## Linux
 
-For the 3D GPU of the Raspberry Pi 4 and Pi 5, BMTRS80 adapts parts of the Linux kernel's V3D driver and BCM2835 power domain driver ([`src/v3d/`](../src/v3d/)), from the [Raspberry Pi kernel](https://github.com/raspberrypi/linux/tree/rpi-6.18.y) (`rpi-6.18.y`), under the GNU General Public License version 2 or later. See [`sdcard/licenses/Linux-V3D.txt`](../sdcard/licenses/Linux-V3D.txt) and [`sdcard/licenses/GPL-2.0.txt`](../sdcard/licenses/GPL-2.0.txt).
+For the 3D GPU of the Raspberry Pi 4 and Pi 5, BMAdam adapts parts of the Linux kernel's V3D driver and BCM2835 power domain driver ([`src/v3d/`](../src/v3d/)), from the [Raspberry Pi kernel](https://github.com/raspberrypi/linux/tree/rpi-6.18.y) (`rpi-6.18.y`), under the GNU General Public License version 2 or later. See [`sdcard/licenses/Linux-V3D.txt`](../sdcard/licenses/Linux-V3D.txt) and [`sdcard/licenses/GPL-2.0.txt`](../sdcard/licenses/GPL-2.0.txt).
 
 The Raspberry Pi 4 and Pi 5 display implementation ([`src/kms/pi4/`](../src/kms/pi4/), [`src/kms/pi5/`](../src/kms/pi5/) and the HDMI sound in [`src/av/`](../src/av/)) was independently written using hardware information documented in the Linux vc4 driver (`rpi-6.18.y`). No code from that driver was copied or incorporated.
 
 ## Circle ARM stub
 
-For the Raspberry Pi 4, BMTRS80 includes `armstub8-rpi4.bin`, built from [Circle's `boot/armstub`](https://github.com/rsta2/circle/tree/master/boot/armstub) source, under Circle's [GNU General Public License version 3](https://github.com/rsta2/circle/blob/master/COPYING).
+For the Raspberry Pi 4, BMAdam includes `armstub8-rpi4.bin`, built from [Circle's `boot/armstub`](https://github.com/rsta2/circle/tree/master/boot/armstub) source, under Circle's [GNU General Public License version 3](https://github.com/rsta2/circle/blob/master/COPYING).
 
 ## Wi-Fi Firmware
 
-BMTRS80 includes the Wi-Fi firmware for the Raspberry Pi's wireless chip from the [RPi-Distro firmware-nonfree repository](https://github.com/RPi-Distro/firmware-nonfree), downloaded when BMTRS80 is built.
+BMAdam includes the Wi-Fi firmware for the Raspberry Pi's wireless chip from the [RPi-Distro firmware-nonfree repository](https://github.com/RPi-Distro/firmware-nonfree), downloaded when BMAdam is built.
 
 See the `firmware/` folder on the SD card for the Broadcom, Cypress and Synaptics licenses that accompany it.
 
@@ -98,4 +98,4 @@ The Pi 5's files (`brcmfmac43455-sdio.raspberrypi,5-model-b.*`) are copies of th
 
 ## Other Third-Party Components
 
-Additional third-party components and supporting materials may be present in the BMTRS80 source tree. Where such material is accompanied by its own copyright, license, or attribution notices, those notices and terms continue to apply.
+Additional third-party components and supporting materials may be present in the BMAdam source tree. Where such material is accompanied by its own copyright, license, or attribution notices, those notices and terms continue to apply.

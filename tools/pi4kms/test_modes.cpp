@@ -17,7 +17,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Modified for BMApple2, BMAtariST, BMTI994A and BMTRS80.
+// Modified for BMApple2, BMAtariST, BMTI994A, BMTRS80 and BMAdam.
 //
 // Tests of the shared mode setting calculations (src/kms/common/modes.*):
 // EDID, choosing the mode, the AVI InfoFrame and the audio clock; and the
@@ -38,8 +38,9 @@ using namespace kms;
 // NTSC 262 lines at 1.789790 MHz.
 static const double PalFps = 1773447.0 / 114 / 312;
 static const double NtscFps = 1789790.0 / 114 / 262;
-// BMTRS80's: a TRS-80 monitor's 60 Hz (src/port/platform.c, TRS80_RATE).
-static const double Trs80Fps = 60.0;
+// BMAdam's: the ADAM's 59.92 Hz, 262 lines of 228 cycles at 3.579545 MHz
+// (src/port/machine.c, adam_frame_rate()).
+static const double AdamFps = 3579545.0 / 228 / 262;
 // Rates just outside CTA-861's 0.5 % of 60 and 50 Hz (BMCoco's CoCo 3 and
 // PAL CoCo), which must be refused.
 static const double Near60Fps = 14318180.0 / 912 / 263;
@@ -129,13 +130,13 @@ static void TestChooseMode(void) {
   ok = ChooseMode(*CtaMode(4), PalFps, edid, &chosen);
   Check(ok && chosen.vic == 19, "mode 720p", "720p60 -> 720p50 for PAL");
 
-  // The TRS-80's 60 Hz is the standard mode; 59.70 Hz and 50.32 Hz are
-  // just outside CTA-861's 0.5 %, so they get the standard 60 or 50 Hz
-  // mode, locked to as on a Pi 3, even from the other rate.
-  ok = ChooseMode(*CtaMode(4), Trs80Fps, edid, &chosen);
+  // The ADAM at 59.92 Hz is within CTA-861's 0.5 %; 59.70 Hz and 50.32 Hz
+  // are just outside, so they get the standard 60 or 50 Hz mode, locked to
+  // as on a Pi 3, even from the other rate.
+  ok = ChooseMode(*CtaMode(4), AdamFps, edid, &chosen);
   snprintf(what, sizeof what, "720p60 -> VIC %u, %.5f Hz", chosen.vic, chosen.Refresh());
-  Check(ok && chosen.vic == 4 && fabs(chosen.Refresh() / Trs80Fps - 1.0) < 1e-3,
-        "mode TRS-80 60 Hz", what);
+  Check(ok && chosen.vic == 4 && fabs(chosen.Refresh() / AdamFps - 1.0) < 1e-6,
+        "mode ADAM 59.92 Hz", what);
   ok = ChooseMode(*CtaMode(4), Near60Fps, edid, &chosen);
   Check(ok && chosen.vic == 4 && chosen.pixel_hz == CtaMode(4)->pixel_hz, "mode 59.70 Hz",
         "720p60 at its own clock");

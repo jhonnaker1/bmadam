@@ -21,7 +21,7 @@
 // BASIC programs and profiles; the USB sticks, listed under Files in the
 // sidebar.
 //
-// Modified for BMApple2, BMAtariST, BMTI994A and BMTRS80.
+// Modified for BMApple2, BMAtariST, BMTI994A, BMTRS80 and BMAdam.
 //
 // Files view: browse the SD card, upload, download, rename, delete, create
 // folders, autostart, and open the config-file editor. Each row has one
@@ -399,7 +399,7 @@ async function editFile(path, name) {
   if (!result.saved) return;
   if (result.rebooting) {
     $("fb-status").className = "msg";
-    $("fb-status").textContent = "Saved " + name + ". BMTRS80 is rebooting.";
+    $("fb-status").textContent = "Saved " + name + ". BMAdam is rebooting.";
     return;
   }
   await loadDir(fbPath);

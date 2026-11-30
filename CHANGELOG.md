@@ -1,40 +1,51 @@
 # Changelog
 
-## 0.1.0 – 2026-11-28
+## 0.1.0 – 2026-11-29
 
-The first BMTRS80: SDLTRS on the Pi, from BMTI994A 0.2.0.
+The first BMAdam: adamcore on the Pi, from BMTRS80 0.1.0 and BMTI994A's
+frame by frame front end.
 
-- The TRS-80 Model I, III, 4 and 4P, and SDLTRS's clones, with SDLTRS
-  (Codeberg, BSD 2-Clause) built unmodified against BMTRS80's own SDL 1.2
-  layer
-- The Model 4P on SDLTRS's free boot ROM, with no ROM file: it starts
-  LS-DOS 6.3.1 from a disk the user puts on the card
-- The Model I, III and 4 from the user's ROMs, as files or as MAME's chips,
-  put together into SDLTRS's files when it starts
-- Each model starts its own DOS by itself: LDOS 5.3.1 for the Model I,
-  III and 4 (in its Model III mode, where most software runs; on the card:
-  Roy Soltoff and William Schroeder let anyone redistribute it), LS-DOS
-  6.3.1 for the 4P (the user's)
-- Each model at its real speed, kept by the Z80's own cycles: a Model 4
-  in its Model III mode ran twice as fast, from the start or after a
-  reset (SDLTRS kept the 60 Hz timer's wait after switching to 30 Hz),
-  and SDLTRS's whole millisecond timer ticks made the Model 4 4% fast
-- Disks, Start in BASIC: drive :0 emptied and the TRS-80 started again in
-  BASIC; Put the Model's DOS in Drive :0 (`auto_dos`) turns the DOS off
-- A Model I, III or 4 with no DOS in drive :0 goes to BASIC (Break is
-  held for it as it starts) instead of waiting for a disk: a blank screen
-  on the Model I, "Diskette?" on the Model III and 4
-- Floppy disks in drives :0 to :3, programs (.cmd), cassettes, ten saved
-  states, all from the menu (F12) or the web UI; SDLTRS's own menu (F7)
-  for the rest, its settings kept in bmtrs80.t8c
-- The menu in the Model 4's characters, green on black; the monitor as it
-  is drawn, or green, amber or white
-- USB gamepads and GPIO joysticks as the TRS-80's joystick, USB mice as
-  SDLTRS's mouse
-- Tested in the PC simulator: the Model 4P's boot ROM; LS-DOS 6.3.1 started,
-  listing and writing a disk; the Model I's and III's BASIC (with the
-  user's MAME ROMs); the menu, settings, saved states, USB sticks and the
-  web UI's requests. Run on a Pi 5 8GB and a Pi 4 Model B 4GB by the
-  user: the Model I, III, 4 and 4P (LS-DOS on the free boot ROM), LDOS,
-  games (Sea Dragon, Eliminator, Zaxxon), Start in BASIC, each at 100% of
-  its speed, Wi-Fi and the web UI
+- The Coleco ADAM and the ColecoVision (with or without the Opcode Super
+  Game Module), with adamcore (Thomas Cherryhomes, GPL 3) built from its
+  submodule
+- Disk drives 1 to 4 and the data drive, which adamcore leaves to a
+  FujiNet, served from image files on the card by BMAdam's patch to it
+  (`adamcore_block_devices_patch.diff`): `.dsk` disk images (5:1
+  interleaved sectors, as ADAM emulators and FujiNet keep them) and `.ddp`
+  data packs, read and written; the computer reset starts the ADAM from
+  them, or SmartWriter
+- ColecoVision cartridges, up to 1 MB with MegaCart bank switching
+- The Super Game Module on an ADAM too (its sound chip; the ADAM has the
+  memory): Adventure Island said it needed one on the first Pi 5 run
+- The keyboard is hand controller 1 while an ADAM runs a cartridge, and
+  as the ADAM's keyboard its digits press the keypad too: on the first Pi
+  5 run, games asking for a number on the keypad got nothing from it
+- More fixes to adamcore, as patches: the ADAM decodes its control ports
+  by their top bits (the Cartsoft disks switch memory through port 78h),
+  and the keyboard answers "no key" (ADAMLink II waited for a key before
+  showing anything); a 256K `.dsk` is a data pack and read as one
+  (Evolution, Smart Filer)
+- The ADAM's keyboard from the ADAM Technical Reference Manual's key
+  table: the Smart Keys on F1 to F6, its other keys on F7 to F10 and the
+  editing keys, repeating as the table says
+- The hand controllers on USB gamepads (the keypad on the buttons), GPIO
+  joysticks and the numeric keypad; the keyboard as hand controller 1
+  (F11, always on a ColecoVision)
+- FujiNet: FujiNet-PC connects to BMAdam over the network ("Bus over IP",
+  adamcore's own link, on the host's TCP connections with BMApple2's
+  listening) and its devices join the ADAM's; BMAdam's empty drives are
+  left to it (Network, FujiNet). Tried in the PC simulator with
+  FujiNet-PC 1.6 for the ADAM: its CONFIG boots, lists its SD folder,
+  mounts a disk and starts it
+- The ROMs under the ADAM emulators' names or MAME's
+- The menu, web UI, USB sticks, Pi 4 and 5 display drivers and the rest
+  from BMTRS80 and BMTI994A
+- PC simulator tests: without ROMs, and with the user's ROMs and software
+  (SmartWriter, CP/M saving a file, a data pack, cartridges, a MegaCart)
+
+Tested on a Raspberry Pi 5 8GB: SmartWriter; CP/M, SmartBASIC, 2010 and
+Dragon's Lair from disk; Buck Rogers from a data pack; Donkey Kong, War
+Room, Asteroids, 1942 and Adventure Island (both MegaCarts) as cartridges,
+on an ADAM and on a ColecoVision with the Super Game Module; a USB
+gamepad; Wi-Fi and the web UI. FujiNet only in the PC simulator, with
+FujiNet-PC. The Pi Zero, 2, 3 and 4 kernels build but haven't been tried.

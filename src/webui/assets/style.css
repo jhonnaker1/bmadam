@@ -20,11 +20,11 @@
  * Modified for BMA800XL from BMC64's src/webui/assets/style.css: the Atari
  * 400/800's colours in place of BMC64's.
  *
- * Modified for BMApple2, BMAtariST, BMTI994A and BMTRS80.
+ * Modified for BMApple2, BMAtariST, BMTI994A, BMTRS80 and BMAdam.
  *
-/* A TRS-80 theme: the Model 4's black, a green screen's phosphor for
-   what is chosen, Radio Shack's red, the Model I's silver and an amber
-   monitor's orange, as a colour bar. The colour names are the ones
+/* An ADAM theme, BMTI994A's: the TMS9918A's colours (the ADAM's video
+   chip is its TMS9928A sibling), SmartWriter's cyan for what is chosen, a
+   red, and the chip's colours as a colour bar. The colour names are the ones
    the page has always used (the JS and HTML refer to them); they no longer
    describe the colours. */
 :root {
@@ -42,35 +42,34 @@
   --key: #1d2124;
   --key-hi: #282d31;
   --key-edge: #050606;
-  /* A green screen's phosphor, Radio Shack's red, the Model I's silver,
-     an amber screen */
-  --trs-cyan: #33ff66;
-  --trs-blue: #8fa3b8;
-  --trs-red: #e03a3e;
-  --trs-green: #33ff66;
-  --trs-yellow: #ffb000;
-  --trs-magenta: #c0c4c8;
-  --trs-white: #eeeeee;
-  --gold: var(--trs-cyan);
-  --gold-hi: #9dffb6;
-  --gold-lo: #1fbf4a;
-  --orange: var(--trs-red);
+  /* TMS9918A colours: SmartWriter's cyan, the others as a colour bar */
+  --tms-cyan: #42ebf5;
+  --tms-blue: #5455ed;
+  --tms-red: #d4524d;
+  --tms-green: #21c842;
+  --tms-yellow: #d4c154;
+  --tms-magenta: #c95bba;
+  --tms-white: #eeeeee;
+  --gold: var(--tms-cyan);
+  --gold-hi: #9df6fb;
+  --gold-lo: #1fb3bd;
+  --orange: var(--tms-red);
   --rust: #b03a35;
-  --blue: var(--trs-cyan);
-  --cyan: var(--trs-blue);
-  --purple: var(--trs-magenta);
-  --pink: var(--trs-blue);
-  --green: var(--trs-green);
-  --amber: var(--trs-yellow);
-  --red: var(--trs-red);
-  --stripe-1: var(--trs-red);
-  --stripe-2: var(--trs-yellow);
-  --stripe-3: var(--trs-green);
-  --stripe-4: var(--trs-blue);
+  --blue: var(--tms-cyan);
+  --cyan: var(--tms-blue);
+  --purple: var(--tms-magenta);
+  --pink: var(--tms-blue);
+  --green: var(--tms-green);
+  --amber: var(--tms-yellow);
+  --red: var(--tms-red);
+  --stripe-1: var(--tms-red);
+  --stripe-2: var(--tms-yellow);
+  --stripe-3: var(--tms-green);
+  --stripe-4: var(--tms-blue);
   /* The colour bar: some of the title screen's */
   --colour-bar: linear-gradient(90deg,
-    var(--trs-red) 0 16.6%, var(--trs-green) 16.6% 33.3%, var(--trs-yellow) 33.3% 50%,
-    var(--trs-magenta) 50% 66.6%, var(--trs-blue) 66.6% 83.3%, var(--trs-cyan) 83.3% 100%);
+    var(--tms-red) 0 16.6%, var(--tms-green) 16.6% 33.3%, var(--tms-yellow) 33.3% 50%,
+    var(--tms-magenta) 50% 66.6%, var(--tms-blue) 66.6% 83.3%, var(--tms-cyan) 83.3% 100%);
   --grad: linear-gradient(180deg, var(--gold-hi), var(--gold-lo));
   --display: "Helvetica Neue", "Arial Black", "Arial Bold", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -602,7 +601,7 @@ body.modal-open { overflow: hidden; }
 
 /* ---------- name ---------- */
 
-/* BMTRS80's name as GEM shows a title: black letters on white, with the
+/* BMTI994A's name as GEM shows a title: black letters on white, with the
    colour bar under it. */
 .sidebar-name, .welcome-text {
   font-family: var(--mono);

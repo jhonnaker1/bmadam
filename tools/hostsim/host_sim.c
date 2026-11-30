@@ -1,10 +1,10 @@
 /*
- * host_sim.c - runs the BMTRS80 emulator port on a PC for testing.
+ * host_sim.c - runs the BMAdam emulator port on a PC for testing.
  *
  * Implements src/host.h with a simulated display, sound output and input,
- * so SDLTRS and the port in src/port/ can be tested without a Raspberry Pi.
+ * so adamcore and the port in src/port/ can be tested without a Raspberry Pi.
  * Time is virtual: each display refresh advances the clock by one frame of
- * a 60 Hz (or BMTRS80_REFRESH Hz) display, so tests run as fast as the PC
+ * a 60 Hz (or BMADAM_REFRESH Hz) display, so tests run as fast as the PC
  * allows.
  *
  * A script on standard input drives the test, one command per line:
@@ -21,31 +21,31 @@
  *   <frame> stat <path>            the same for stat(): dir, file or missing
  *   <frame> mouse <dx> <dy> <buttons>  the mouse moves (buttons: bit 0 left)
  *   <frame> shot <file.ppm>        save the visible screen
- *   <frame> text                   print the TRS-80's screen as text
+ *   <frame> text                   print the screen's text (the VDP's names)
  *   <frame> audio                  print audio statistics
  *   <frame> webui <reboot|coldstart>  a request from the web UI
  *   <frame> run <path>             the web UI starts a file
  *   <frame> quit                   end the test
  *
- * BMTRS80_SIM_CONNECT_FRAMES=N makes background work (the modem's
+ * BMADAM_SIM_CONNECT_FRAMES=N makes background work (the modem's
  * connecting) start N frames late, as a slow server would on the Pi.
  *
- * BMTRS80_SIM_WAV=FILE writes the sound played to a WAV file.
+ * BMADAM_SIM_WAV=FILE writes the sound played to a WAV file.
  *
- * BMTRS80_SIM_WORK_US=N makes each TRS-80 timer tick's work take N
+ * BMADAM_SIM_WORK_US=N makes the work between the emulator's yields take N
  * microseconds of the virtual clock, as on a slower Pi.
  *
- * BMTRS80_SIM_TYPE_FRAMES=N holds each key typed N frames, and waits as
- * long after it (3: LS-DOS 6 wants keys held longer, 8).
+ * BMADAM_SIM_TYPE_FRAMES=N holds each key typed N frames, and waits as
+ * long after it (3).
  *
- * BMTRS80_SIM_RATE=48000 plays the sound at the Pi 4 and 5's HDMI rate
+ * BMADAM_SIM_RATE=48000 plays the sound at the Pi 4 and 5's HDMI rate
  * (the latency asked for is taken at 44.1 kHz, as there).
  *
- * With BMTRS80_LIVE=PORT it runs in real time instead, with no script: the
+ * With BMADAM_LIVE=PORT it runs in real time instead, with no script: the
  * screen, keyboard, gamepads and sound are in a web page at
  * http://127.0.0.1:PORT/ (live.c, live.html). tools/hostsim/live.sh starts it.
  *
- * This file is part of BMTRS80, a bare metal TRS-80 emulator for
+ * This file is part of BMAdam, a bare metal Coleco ADAM emulator for
  * the Raspberry Pi. See LICENSE for licensing details.
  */
 
@@ -61,6 +61,9 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <sys/stat.h>
 
@@ -68,7 +71,7 @@
 #include "live.h"
 
 /* src/port/fswrap.c is built in, with its __real_ calls going straight to
-   the C library (the PC has no --wrap; SDLTRS's calls don't go through
+   the C library (the PC has no --wrap; the emulator's calls don't go through
    it, so on the PC only the menu's browser and the script's ls and stat
    see the USB sticks' folders). */
 DIR *__wrap_opendir(const char *path);
@@ -97,17 +100,17 @@ int __real_rename(const char *from, const char *to) { return rename(from, to); }
 int __real_mkdir(const char *path, mode_t mode) { return mkdir(path, mode); }
 
 /* From src/port/platform.c, called by the web UI on the Pi. */
-void bmtrs80_request_power(int power_off);
-void bmtrs80_request_coldstart(void);
+void bmadam_request_power(int power_off);
+void bmadam_request_coldstart(void);
 void emu_autostart_interrupt(const char *path);
-void bmtrs80_screen_text(char *out, size_t size);
+void adam_screen_text(char *out, unsigned size);
 
 /* ---- Options ---------------------------------------------------------------- */
 
 static const char *option(const char *name)
 {
 	static char buf[1024];
-	const char *cmdline = getenv("BMTRS80_CMDLINE");
+	const char *cmdline = getenv("BMADAM_CMDLINE");
 	char *p, *save = NULL;
 	size_t n = strlen(name);
 	if (cmdline == NULL)
@@ -120,8 +123,8 @@ static const char *option(const char *name)
 	return NULL;
 }
 
-/* Settings changed by the menu, which win over BMTRS80_CMDLINE, as
-   bmtrs80.cfg does on the Pi. Saved to ./bmtrs80.cfg. */
+/* Settings changed by the menu, which win over BMADAM_CMDLINE, as
+   bmadam.cfg does on the Pi. Saved to ./bmadam.cfg. */
 static char set_name[48][24], set_value[48][72];
 static int n_set;
 
@@ -142,7 +145,7 @@ int host_option_set(const char *name, const char *value)
 
 int host_options_save(void)
 {
-	FILE *f = fopen("bmtrs80.cfg", "w");
+	FILE *f = fopen("bmadam.cfg", "w");
 	int i;
 	if (f == NULL)
 		return 0;
@@ -185,7 +188,7 @@ static double now = 0.0;
 static double refresh = 60.0;
 static double refresh_later = 0.0;  /* refresh rate after start up */
 static volatile long frame = 0;
-static long connect_frames = 0;  /* BMTRS80_SIM_CONNECT_FRAMES */
+static long connect_frames = 0;  /* BMADAM_SIM_CONNECT_FRAMES */
 static long presents = 0;
 
 static void tick(void);
@@ -221,14 +224,13 @@ void host_sleep_us(unsigned us)
 	tick();
 }
 
-/* BMTRS80_SIM_WORK_US: how long the emulator's work between yields takes
-   on the virtual clock (a Pi slower than the PC): the emulator yields once
-   a TRS-80 timer tick. */
+/* BMADAM_SIM_WORK_US: how long the emulator's work between yields takes
+   on the virtual clock (a Pi slower than the PC). */
 void host_yield(void)
 {
 	static double work = -1.0;
 	if (work < 0.0) {
-		const char *v = getenv("BMTRS80_SIM_WORK_US");
+		const char *v = getenv("BMADAM_SIM_WORK_US");
 		work = v != NULL ? atof(v) / 1e6 : 0.0;
 	}
 	if (live)
@@ -239,7 +241,7 @@ void host_yield(void)
 
 /* ---- Sound ---------------------------------------------------------------- */
 
-/* The output's rate: the VideoCore's 44100 Hz, or BMTRS80_SIM_RATE (48000
+/* The output's rate: the VideoCore's 44100 Hz, or BMADAM_SIM_RATE (48000
    for the Pi 4 and 5's HDMI, which take the latency at 44100 Hz). */
 static unsigned hw_rate = 44100;
 #define HW_RATE hw_rate
@@ -274,7 +276,7 @@ static void sound_advance(void)
 
 unsigned host_sound_open(unsigned freq, int channels, unsigned latency_frames)
 {
-	const char *rate = getenv("BMTRS80_SIM_RATE");
+	const char *rate = getenv("BMADAM_SIM_RATE");
 	(void) freq;
 	if (rate != NULL && atoi(rate) >= 8000)
 		hw_rate = (unsigned) atoi(rate);
@@ -295,7 +297,7 @@ unsigned host_sound_free_frames(void)
 	return snd_buffered >= cap ? 0 : (unsigned) (cap - snd_buffered);
 }
 
-/* BMTRS80_SIM_WAV=FILE: everything played, as a WAV file (its header is
+/* BMADAM_SIM_WAV=FILE: everything played, as a WAV file (its header is
    written again as it grows, so it's whole however the run ends). */
 static FILE *wav;
 static unsigned long wav_bytes;
@@ -329,7 +331,7 @@ static void wav_write(const int16_t *samples, unsigned frames)
 {
 	static int tried;
 	if (!tried) {
-		const char *name = getenv("BMTRS80_SIM_WAV");
+		const char *name = getenv("BMADAM_SIM_WAV");
 		tried = 1;
 		if (name != NULL && (wav = fopen(name, "wb")) != NULL)
 			wav_header();
@@ -340,11 +342,11 @@ static void wav_write(const int16_t *samples, unsigned frames)
 	wav_header();
 }
 
-/* BMTRS80_SOUND_MIN_MS sets the board's shortest buffer (none by
+/* BMADAM_SOUND_MIN_MS sets the board's shortest buffer (none by
    default), as the Pi 4 and 5 have one (src/av/sound.cpp). */
 unsigned host_sound_min_buffer_ms(void)
 {
-	const char *ms = getenv("BMTRS80_SOUND_MIN_MS");
+	const char *ms = getenv("BMADAM_SOUND_MIN_MS");
 	return ms ? (unsigned) atoi(ms) : 0;
 }
 
@@ -480,7 +482,7 @@ int host_pad_axis(int pad, int axis)
 int host_gpio_joystick(int port) { return port >= 0 && port < 2 ? gpio[port] : 0; }
 
 /* The USB sticks are the folders usb/, usb2/ and usb3/ in the test's
-   directory. BMTRS80_USB=N has the first N plugged in from the start; the
+   directory. BMADAM_USB=N has the first N plugged in from the start; the
    script's "usb" command plugs one in or pulls it out. */
 static unsigned usb_stick[HOST_USB_STICKS];
 static unsigned usb_sticks;
@@ -488,7 +490,7 @@ static int usb_started;
 
 static void usb_start(void)
 {
-	const char *env = getenv("BMTRS80_USB");
+	const char *env = getenv("BMADAM_USB");
 	int n, count = env ? atoi(env) : 0;
 	if (usb_started)
 		return;
@@ -573,7 +575,7 @@ static void type_step(void)
 	{
 		static int pace = -1;
 		if (pace < 0) {
-			const char *v = getenv("BMTRS80_SIM_TYPE_FRAMES");
+			const char *v = getenv("BMADAM_SIM_TYPE_FRAMES");
 			pace = v != NULL && atoi(v) > 0 ? atoi(v) : 3;
 		}
 		typing_wait = pace - 1;
@@ -667,13 +669,13 @@ static void run_script(void)
 			screenshot(line + n + 1);
 		} else if (strcmp(cmd, "text") == 0) {
 			static char text[2200];
-			bmtrs80_screen_text(text, sizeof text);
+			adam_screen_text(text, sizeof text);
 			fprintf(stderr, "[sim] frame %ld: screen:\n%s[sim] end of screen\n", frame, text);
 		} else if (strcmp(cmd, "webui") == 0) {
 			if (strstr(line + n, "reboot"))
-				bmtrs80_request_power(0);
+				bmadam_request_power(0);
 			else if (strstr(line + n, "coldstart"))
-				bmtrs80_request_coldstart();
+				bmadam_request_coldstart();
 		} else if (strcmp(cmd, "audio") == 0) {
 			fprintf(stderr, "[sim] frame %ld: audio written %ld frames in %ld writes, "
 			        "queue before write min %.0f, after write max %.0f, underruns %ld, "
@@ -775,7 +777,7 @@ void host_power_off(void)
 
 int host_network_address(char *address, unsigned size)
 {
-	const char *ip = getenv("BMTRS80_IP");
+	const char *ip = getenv("BMADAM_IP");
 	if (ip == NULL || frame < 100)
 		return 0;
 	snprintf(address, size, "%s", ip);
@@ -850,6 +852,93 @@ void host_tcp_close(int connection)
 		close(connection);
 }
 
+/* Listening: a non-blocking socket on the PC's own loopback address (no
+   firewall question on a Mac), accepted from in host_tcp_accept(). From
+   BMApple2. */
+static int sim_listen_fd = -1;
+
+int host_tcp_listen(int port)
+{
+	struct sockaddr_in addr;
+	int fd, one = 1;
+	if (sim_listen_fd >= 0)
+		return 1;
+	if (port <= 0 || port > 65535)
+		return 0;
+	fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0)
+		return 0;
+	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons((unsigned short) port);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (bind(fd, (struct sockaddr *) &addr, sizeof(addr)) < 0 || listen(fd, 1) < 0) {
+		fprintf(stderr, "[sim] can't listen on port %d\n", port);
+		close(fd);
+		return 0;
+	}
+	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+	fprintf(stderr, "[sim] listening on port %d\n", port);
+	sim_listen_fd = fd;
+	return 1;
+}
+
+int host_tcp_accept(void)
+{
+	int fd;
+	struct pollfd p;
+	if (sim_listen_fd < 0 || frame < 100)   /* the network comes up first */
+		return -1;
+	/* The far end (FujiNet-PC) runs in real time, and the simulator's
+	   own clock runs ahead of it: give it 5 ms of real time a frame
+	   (adamcore asks on every scanline). */
+	{
+		static long asked;
+		int wait = !live && asked != frame;
+		asked = frame;
+		p.fd = sim_listen_fd;
+		p.events = POLLIN;
+		if (poll(&p, 1, wait ? 5 : 0) <= 0)
+			return -1;
+	}
+	fd = accept(sim_listen_fd, NULL, NULL);
+	if (fd < 0)
+		return -1;
+	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
+	{
+		/* AdamNet's packets are small: each goes at once. */
+		int one = 1;
+		setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+	}
+#ifdef SO_NOSIGPIPE
+	{
+		int one = 1;
+		setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+	}
+#endif
+	fprintf(stderr, "[sim] accepted a connection\n");
+	return fd;
+}
+
+/* In real time, even when the simulator's own runs ahead: the far end
+   (FujiNet-PC) does. */
+int host_tcp_wait(int connection, unsigned ms)
+{
+	struct pollfd p;
+	int r;
+	char byte;
+	p.fd = connection;
+	p.events = POLLIN;
+	r = poll(&p, 1, (int) ms);
+	if (r < 0)
+		return errno == EINTR ? 0 : -1;
+	if (r == 0)
+		return 0;
+	r = (int) recv(connection, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+	return r > 0 ? 1 : -1;
+}
+
 int host_run_in_background(void (*fn)(void *arg), void *arg)
 {
 	struct background *job = malloc(sizeof(*job));
@@ -875,7 +964,7 @@ void host_network_status(char *text, unsigned size)
 		snprintf(text, size, "Off");
 }
 
-/* BMTRS80_WIFI=1 pretends Wi-Fi is running, with a few networks around. */
+/* BMADAM_WIFI=1 pretends Wi-Fi is running, with a few networks around. */
 int host_wifi_scan(struct host_wifi_ap *aps, int max)
 {
 	static const struct host_wifi_ap found[] = {
@@ -885,7 +974,7 @@ int host_wifi_scan(struct host_wifi_ap *aps, int max)
 		{"AppleNet", -60, 0},
 	};
 	int i, n = (int) (sizeof(found) / sizeof(found[0]));
-	if (getenv("BMTRS80_WIFI") == NULL)
+	if (getenv("BMADAM_WIFI") == NULL)
 		return -1;
 	for (i = 0; i < n && i < max; i++)
 		aps[i] = found[i];
@@ -934,7 +1023,7 @@ int host_set_log_destination(int destination)
 	return 1;
 }
 
-extern void bmtrs80_main(void);
+extern void bmadam_main(void);
 
 /* For live.c */
 void sim_push_key(int usage, int pressed)
@@ -961,21 +1050,21 @@ const uint16_t *sim_screen(int *w, int *h, int *pitch)
 
 int main(void)
 {
-	const char *r = getenv("BMTRS80_LIVE");
+	const char *r = getenv("BMADAM_LIVE");
 	if (r) {
 		live = 1;
 		if (!live_init(atoi(r)))
 			return 1;
 	}
-	r = getenv("BMTRS80_REFRESH");
+	r = getenv("BMADAM_REFRESH");
 	if (r)
 		refresh = atof(r);
-	r = getenv("BMTRS80_SIM_CONNECT_FRAMES");
+	r = getenv("BMADAM_SIM_CONNECT_FRAMES");
 	if (r)
 		connect_frames = atol(r);
-	r = getenv("BMTRS80_REFRESH_LATER");
+	r = getenv("BMADAM_REFRESH_LATER");
 	if (r)
 		refresh_later = atof(r);
-	bmtrs80_main();
+	bmadam_main();
 	return 0;
 }

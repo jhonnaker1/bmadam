@@ -1,130 +1,88 @@
-# BMTRS80 User Guide
+# BMAdam User Guide
 
-BMTRS80 turns a Raspberry Pi into a Radio Shack TRS-80: a Model I, Model
-III, Model 4 or Model 4P. It runs the SDLTRS emulator on the bare hardware,
-so it starts in a couple of seconds and can be switched off at any time.
+BMAdam turns a Raspberry Pi into a Coleco ADAM, or a ColecoVision. It
+runs the adamcore emulator on the bare hardware, so it starts in a couple
+of seconds and can be switched off at any time.
 
 ## The SD card
 
 | File or folder   | What it is                                                  |
 |------------------|-------------------------------------------------------------|
-| `kernel8-rpi4.img`, `kernel_2712.img`, `kernel8-32.img`, `kernel7.img`, `kernel.img` | BMTRS80 for the Pi 4 and Pi 400, the Pi 5, 500 and 500+, the Pi 3 and Zero 2 W, the Pi 2, and the Pi Zero and Zero W |
+| `kernel8-rpi4.img`, `kernel_2712.img`, `kernel8-32.img`, `kernel7.img`, `kernel.img` | BMAdam for the Pi 4 and Pi 400, the Pi 5, 500 and 500+, the Pi 3 and Zero 2 W, the Pi 2, and the Pi Zero and Zero W |
 | `bootcode.bin`, `start.elf`, `fixup.dat`, `start4.elf`, `fixup4.dat`, `armstub8-rpi4.bin`, `*.dtb`, `overlays/` | Raspberry Pi firmware |
 | `config.txt`     | Raspberry Pi firmware settings: the display mode            |
-| `cmdline.txt`    | BMTRS80's options (see Options)                             |
-| `bmtrs80.cfg`    | Settings changed in BMTRS80's menu (written by BMTRS80)     |
-| `bmtrs80.t8c`    | SDLTRS's settings: the model, the disks, the ROM files and the rest (written the first time, and by Keep These Settings or SDLTRS's menu) |
-| `roms/`          | The TRS-80's ROMs: yours (see The ROMs)                     |
-| `disks/`         | Floppy disk images                                          |
-| `programs/`      | Programs (`.cmd`)                                           |
-| `cassettes/`     | Cassette images                                             |
-| `harddisks/`     | Hard disk images                                            |
-| `states/`        | Saved states                                                |
-| `printer/`       | What the TRS-80 prints                                      |
+| `cmdline.txt`    | BMAdam's options (see Options)                              |
+| `bmadam.cfg`     | Settings changed in BMAdam's menu, and the media in the drives (written by BMAdam) |
+| `roms/`          | The ADAM's ROMs: yours (see The ROMs)                       |
+| `disks/`         | Disk images (`.dsk`)                                        |
+| `datapacks/`     | Data packs (`.ddp`)                                         |
+| `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `firmware/`      | Wi-Fi firmware                                              |
-| `licenses/`      | The licences of the software in BMTRS80                     |
+| `licenses/`      | The licences of the software in BMAdam                      |
 
-SDLTRS writes to a disk image as the TRS-80 writes to the disk, and
-BMTRS80 pushes everything out to the card every second, so the Pi can be
-switched off at any time (give it a few seconds after saving).
+What the ADAM writes to a disk or data pack goes straight to its file,
+and BMAdam pushes everything out to the card every second, so the Pi can
+be switched off at any time (give it a few seconds after saving).
 
 ## The ROMs
 
-The Model I, III and 4 start from Tandy's ROMs, with Microsoft's BASIC in
-them. They are copyrighted, so they aren't on the card. Copy yours to the
-`roms` folder; [ROMS.txt](ROMS.txt) (also `roms/README.txt` on the card)
-says which files. MAME's `trs80l2` and `trs80m3` sets work as they are,
-unzipped: BMTRS80 puts their chips together into SDLTRS's `level2.rom`
-and `model3.rom` when it starts.
+Coleco's ROMs are copyrighted, so they aren't on the card. Copy yours to
+the `roms` folder; [ROMS.txt](ROMS.txt) (also `roms/README.txt` on the
+card) says which files: the ColecoVision's BIOS (`OS7.ROM`), the ADAM's EOS
+(`EOS.ROM`) and SmartWriter (`WRITER.ROM`), or MAME's `adam` set
+unzipped. A ColecoVision needs only the BIOS.
 
-A model without its ROM starts SDLTRS's stand-in, which says so.
+Without them BMAdam says which are missing; the menu (F12) and the web UI
+still work, to copy them to the card.
 
-The Model 4P needs no ROM file: SDLTRS has a free boot ROM for it, written
-by Peter Cervasio for xtrs, which starts LS-DOS 6.3.1 from the disk in
-drive :0.
+## ADAM or ColecoVision
 
-The first time BMTRS80 starts, it is a Model I if `level2.rom` is there,
-and otherwise a Model 4P.
+*Machine* in the menu chooses:
 
-## Disk operating systems
+- **Coleco ADAM**: the computer. At power on, and at its **computer
+  reset**, it starts from the first drive with something to start in it
+  (disk drives 1 to 4, then the data drive), or SmartWriter, its
+  electronic typewriter, if none has. Its **game reset** starts the
+  cartridge, as a ColecoVision would. Super Games on data packs and disks,
+  SmartBASIC and CP/M run on it.
+- **ColecoVision**: the game console (the ADAM's ColecoVision side on its
+  own, with no drives or keyboard). The cartridge starts at power on.
 
-Each model starts its own DOS by itself. When drive :0 is empty, or holds
-another model's DOS after *Machine*, *Model*, BMTRS80 puts the model's DOS
-in it from the `disks` folder:
+*Super Game Module* (on by default) adds the Opcode Super Game Module,
+which many homebrew games need: on a ColecoVision its memory and sound
+chip, on an ADAM its sound chip (the ADAM has the memory already).
 
-| Model     | DOS in drive :0 |
-|-----------|-----------------|
-| Model I   | LDOS 5.3.1 for the Model I (`ld1-531.dsk`, on the card) |
-| Model III | LDOS 5.3.1 for the Model III (`ld3-531.dsk`, on the card) |
-| Model 4   | LDOS 5.3.1 for the Model III (`ld3-531.dsk`), in the Model 4's Model III mode |
-| Model 4P  | LS-DOS 6.3.1 (`ld4-631.dsk`) |
+The computer reset and the game reset are in the main menu too.
 
-Roy Soltoff and William Schroeder let anyone redistribute LDOS and LS-DOS
-([Tim Mann's site](https://tim-mann.org/misosys.html)). LS-DOS 6.3.1 isn't
-on the card, as its disk also has Microsoft's Model 4 BASIC: get the
-"Model 4 disk image" (`ld4-631.zip`) there and unzip `ld4-631.dsk` into
-the `disks` folder.
+## Disks and data packs
 
-To start in BASIC instead, choose *Disks*, *Start in BASIC*: drive :0 is
-emptied and the Model I, III or 4 starts again in BASIC (switching it off
-and on keeps it there; a reboot or a new model puts the DOS back). To
-never have a DOS put in, turn *Disks*, *Put the Model's DOS in Drive :0*
-off (`auto_dos=0`). The 4P has no BASIC in its ROM.
+*Disks and Data Pack* in the menu has the five drives:
 
-Their dates end in 2011: type a date before 2012 when LS-DOS asks (LDOS
-takes the Pi's clock and shows 2026 as 1926). Without a DOS for the model,
-the Model I, III and 4 go to BASIC (BMTRS80 holds Break as they start).
+- **Disk drives 1 to 4**: disk images (`.dsk`), 160K for the ADAM's own
+  drive, bigger for the later ones. Their sectors are 5:1 interleaved, as
+  ADAM emulators and FujiNet keep them.
+- **The data drive**: data packs (`.ddp`), the ADAM's digital tapes: 256K,
+  read and written a block (1K) at a time, as fast as the ADAM asks
+  (there is no tape to wind).
 
-Most TRS-80 software, games included, is for the Model I and III, and the
-Model 4 runs it in its Model III mode, under LDOS. LS-DOS 6 can't read
-those disks (it says `[No Disk]`): for Model 4 software, put `ld4-631.dsk`
-in the Model 4's drive :0, or use the 4P. The 4P runs only Model 4
-software here (a Model III disk needs Tandy's `MODELA/III` on it).
+*Insert* puts one in; *Insert and Start the ADAM from It* also does the
+computer reset, so the ADAM starts from it. What is in the drives is kept
+in `bmadam.cfg` and in again at the next start.
 
-## Models
+Loose files (SmartBASIC programs, CP/M programs) must be on a disk image
+to be used: copy them to one with an ADAM tool on a PC.
 
-*Machine*, *Model* in the menu switches between the Model I, III, 4 and
-4P; the TRS-80 starts afresh as the new model. *Keep These Settings* saves
-the model (and the disks, and everything else SDLTRS knows) in
-`bmtrs80.t8c` for the next boot.
+## Cartridges
 
-- **Model I**: Level II BASIC, 64x16 characters, with its Expansion
-  Interface's disk controller. With no disk in drive :0, a Model I waits
-  for one with a blank screen unless Break is held as it starts: BMTRS80
-  holds it for it, and it goes to BASIC (press Enter at *MEMORY SIZE?*).
-- **Model III**: its BASIC, or a disk in drive :0. With no disk there it
-  would ask *Diskette?* and wait; BMTRS80 holds Break for it, as for the
-  Model I, and it asks *Cass?* (Enter is fine), then *Memory Size?*.
-- **Model 4**: starts from the Model III's ROM, as a real one does, and
-  runs Model III software or the Model 4's own (LS-DOS 6, 80x24
-  characters).
-- **Model 4P**: the boot ROM starts the disk in drive :0.
-
-SDLTRS's menu (F7, or *SDLTRS's Menu* in BMTRS80's) has the rest: the
-memory, the clones (the EACA Video Genie, Genie III and others, the LNW80,
-the CP-500...), the hi-res graphics boards, the character sets, the
-colours, hard disks and more.
-
-## Disks
-
-*Disks* in the menu has the four floppy drives, :0 to :3: *Insert a
-Disk...* and choose an image: JV1, JV3 or DMK, named `.dsk` or `.dmk`. The
-TRS-80 starts from the disk in drive :0 (switch it off and on, or press
-F10, after putting one in). Hard disk images (`.hdv`) are in SDLTRS's menu
-(F7).
-
-A disk image that is read only on the card is a write protected disk.
-
-## Programs and cassettes
-
-*Programs and Cassettes*: *Run a Program (.cmd)* loads a TRS-80 program
-into memory and runs it, without a disk. *Insert a Cassette* puts a
-cassette image (`.cas`, `.cpt` or `.wav`) in the recorder, for the TRS-80
-to `CLOAD` (or `SYSTEM`) from.
+*Cartridge* in the menu puts a ColecoVision cartridge in the slot and
+starts it (on an ADAM, with the game reset): ROM files (`.col`, `.rom`,
+`.bin`), of up to 32K, or up to 1 MB with MegaCart bank switching, as the
+big homebrew games are. *Take the Cartridge Out* empties the slot and
+switches the machine off and on.
 
 ## USB sticks
 
-Disk images, programs and cassettes can also be on USB sticks (FAT32 or
+Disks, data packs and cartridges can also be on USB sticks (FAT32 or
 FAT16, up to three). While one is plugged in, the card's top folder in the
 menu's file browser has a folder for it: **USB:** for the first stick
 plugged in, then **USB2:** and **USB3:**. Go into it to choose a file on
@@ -132,86 +90,100 @@ the stick; **..** at its top goes back to the card. A stick plugged in
 while the browser shows the card's top folder appears once the folder is
 opened again.
 
-A program is read into memory when it is run, so it stays there when the
-stick is pulled out. Pulling a stick out takes the disks loaded from it
-out of their drives.
-
-## Saved states
-
-*Save State* keeps the whole machine (its memory, chips and CPU, and the
-names of the disks in its drives) in one of ten slots, in the card's
-`states` folder; *Load State* brings it back exactly as it was.
+A cartridge is read into memory when it goes in, so it stays in the slot
+when the stick is pulled out. Pulling a stick out takes the disks and data
+packs on it out of their drives.
 
 ## The menu
 
 **F12** (or a gamepad's Home, or Select and Start together) opens the menu,
-and the TRS-80 stops while it's open. The arrow keys (or the D-pad) move,
+and the machine stops while it's open. The arrow keys (or the D-pad) move,
 **Enter** (or A) chooses, **Esc** (or B) goes back, and F12 again closes it.
 
 | Item          | What it has |
 |---------------|-------------|
-| Disks         | Drives :0 to :3: insert, eject; Start in BASIC; whether the model's DOS goes in drive :0 |
-| Programs and Cassettes | Run a program, insert or take out a cassette |
-| Save State, Load State | Ten slots |
-| Reset         | The reset button |
-| Switch the TRS-80 Off and On | Starting it afresh |
-| Machine       | The model, its ROM, turbo, SDLTRS's menu, Keep These Settings |
-| SDLTRS's Menu | SDLTRS's own menu (F7) |
-| Joystick      | What the TRS-80's joystick is |
-| Video         | Screen size, CRT effect, smooth scaling, disk lights, the monitor's colour |
+| Cartridge     | Insert a cartridge (it starts), take it out |
+| Disks and Data Pack | Disk drives 1 to 4 and the data drive: insert, eject, start the ADAM from one |
+| Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
+| Game Reset    | The cartridge starts |
+| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the keyboard as hand controller 1 |
+| Hand Controllers | What hand controllers 1 and 2 are |
+| Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, HDMI or the headphone jack |
 | Network       | Ethernet or Wi-Fi, the web UI |
 | About         | Versions, the machine, the display, how fast the emulation runs |
 
 The menu's last line shows how fast the emulation runs, as a percentage of
-the real machine's speed. Under 100% the Pi can't keep up. *Turbo* runs it
-as fast as the Pi can.
+the real machine's speed. Under 100% the Pi can't keep up.
 
-BMTRS80's settings are kept in `bmtrs80.cfg`, SDLTRS's in `bmtrs80.t8c`.
+BMAdam's settings are kept in `bmadam.cfg`.
 
 ## Keyboard
 
-The keys are SDLTRS's: the TRS-80's keys are where an American keyboard
-has them, letters, digits and symbols typed as they are.
+The PC's keyboard is the ADAM's: letters, digits and symbols as on an
+American keyboard, and the ADAM's own keys on these (from the keyboard
+table in Coleco's ADAM Technical Reference Manual):
 
-| Key           | On the TRS-80                                            |
-|---------------|----------------------------------------------------------|
-| Esc           | Break                                                    |
-| Home, Delete  | Clear                                                    |
-| Arrow keys    | The arrow keys                                           |
-| Insert        | _ (underscore)                                           |
-| F1 to F3      | The Model III and 4's F1 to F3; on a Model I, F1 to F4 are _ \ ] ^ |
-| Left Ctrl     | Ctrl (Model 4), Clear (Model III)                        |
-| Numeric keypad | The joystick (8 up, 2 down, 4 left, 6 right, 0 fire)    |
-| F7            | SDLTRS's menu                                            |
-| F10           | The reset button; Shift+F10 switches it off and on       |
-| F11           | SDLTRS's list of its keys                                |
-| F12           | BMTRS80's menu                                           |
+| PC key               | ADAM key                                 |
+|----------------------|------------------------------------------|
+| F1 to F6             | The Smart Keys I to VI                   |
+| F7                   | WILD CARD                                |
+| F8                   | UNDO                                     |
+| F9                   | MOVE/COPY                                |
+| F10                  | STORE/GET                                |
+| Home                 | HOME                                     |
+| Insert               | INSERT                                   |
+| Delete               | DELETE                                   |
+| End                  | CLEAR                                    |
+| Page Down            | PRINT                                    |
+| Esc                  | ESCAPE/WP                                |
+| Caps Lock            | LOCK (capitals)                          |
+| The arrow keys       | The arrows (two at once go diagonally; with Ctrl or Home as on the ADAM) |
+| Shift                | SHIFT (with the keys above too)          |
+| Ctrl                 | CONTROL                                  |
+| F11                  | Not the ADAM's: switches the keyboard to hand controller 1 and back |
+| F12                  | BMAdam's menu                            |
 
-F8 and F9 (SDLTRS's quit and full screen) do nothing on the Pi. The power
-key (a Pi 400's Fn+F10) shuts down.
+Keys repeat while held, the ones the ADAM's do.
 
-## Joystick
+## Hand controllers
 
-SDLTRS emulates an Alpha Products joystick. *Joystick* in the menu sets
-what moves it:
+The ADAM and the ColecoVision have two hand controllers, each a joystick
+with two buttons and a keypad of 0 to 9, * and #. *Hand Controllers* in
+the menu sets what each one is:
 
-- **USB Gamepad 1** or **2**: the left stick or D-pad moves; A or B fires.
-- **GPIO Joystick 1** or **2**: a joystick wired to the GPIO header (below).
+- **USB Gamepad 1** or **2**: the left stick or D-pad moves; the buttons
+  are below.
+- **GPIO Joystick 1** or **2**: a joystick wired to the GPIO header (below);
+  its fire button is the left button.
 
-The numeric keypad moves it too. A gamepad's other buttons are keys games
-ask for:
-
-| Gamepad button     | TRS-80                              |
+| Gamepad button     | Hand controller                     |
 |--------------------|-------------------------------------|
-| A, B               | Fire                                |
-| X                  | Space                               |
-| Y, Start           | Enter                               |
-| Home, Select+Start | BMTRS80's menu                      |
+| A                  | The left button                     |
+| B                  | The right button                    |
+| X, Start           | 1 on the keypad                     |
+| Y                  | 2 on the keypad                     |
+| L                  | * on the keypad                     |
+| R                  | # on the keypad                     |
+| Home, Select+Start | BMAdam's menu                       |
+
+The PC's **numeric keypad** is always hand controller 1's keypad (* and
+- are *, / and + are #): games ask for a number on it to start.
+
+The PC's keyboard is **hand controller 1** on a ColecoVision, which has
+no keyboard, and on an ADAM running a cartridge (after its game reset);
+otherwise **F11** switches it (or *Machine*, *Keyboard Is Hand Controller
+1*). Then the arrow keys move it, **Space** or **Left Ctrl** is the left
+button, **Left Alt** or **Left Shift** the right one, the digits are the
+keypad, **-** its * and **=** its #.
+
+As the ADAM's keyboard, the digits, **-** and **=** still press hand
+controller 1's keypad keys as well, so games loaded from a disk or data
+pack that ask for a number on the keypad get it from the keyboard.
 
 **Joysticks on the GPIO header**: set `gpio_joysticks=1` in `cmdline.txt`,
 then reboot. The wiring is BMC64's "GPIO Config 1". The pins are active low
-(each switch connects the pin to ground) and BMTRS80 turns on the Pi's
+(each switch connects the pin to ground) and BMAdam turns on the Pi's
 pull-ups:
 
 | Signal | Joystick 1 (GPIO) | Joystick 2 (GPIO) |
@@ -227,28 +199,53 @@ gamepad's D-pad and A do. Ground is on pins 6, 9, 14, 20, 25, 30, 34 or 39
 of the header. These are digital (switch) joysticks, like an Atari-style
 stick.
 
-## Mouse
-
-A USB mouse is SDLTRS's emulated mouse, for programs that use it through
-SDLTRS's mouse driver (`xtrsmous`).
-
 ## Display
 
-SDLTRS draws the screen as the TRS-80 does: 64x16 characters on the Model
-I and III, 80x24 on the Model 4, and its graphics. Its lines are shown
-twice, filling a 4:3 screen as a TRS-80's monitor did. `config.txt` sets
-the display to 720p at 60 Hz; on a Pi 4 or 5 BMTRS80 sets it to 60 Hz
-itself (see [PI4.md](PI4.md)). SDLTRS keeps to the Pi's clock and the
-picture is shown as soon as it is drawn.
+The ADAM's picture is 256x192 pixels with a border, shown doubled and
+filling a 4:3 screen as on a TV. `config.txt` sets the display to 720p at
+60 Hz; on a Pi 4 or 5 BMAdam sets it to the ADAM's 59.92 Hz itself (see
+[PI4.md](PI4.md)), and each frame is shown on its own display refresh, so
+scrolling is smooth. Elsewhere a timer keeps the pace.
 
-*Video*, *Monitor* shows the picture as SDLTRS draws it (white on black
-unless its menu says otherwise), or as a green, amber or paper white
-monitor. *Show Disk Lights* turns SDLTRS's disk drive lights at the bottom
-of the screen on and off.
+*Video*, *Colours* chooses the TMS9928A's colours: as its data sheet has
+them, black and white, stronger ones, or a green monitor's. *Show Disk
+Activity* shows a light at the bottom left while a drive is used.
+
+## FujiNet
+
+[FujiNet](https://fujinet.online/) gives the ADAM disks, network
+services and more from a computer: **FujiNet-PC**, FujiNet's program for a
+PC, Mac or Linux machine, built for the ADAM, connects to BMAdam over the
+network as it does to other emulators ("Bus over IP"), and its devices
+join the ADAM's: its CONFIG program, its disks (from its SD folder or
+TNFS servers on the internet), its network devices and the rest.
+
+1. Turn networking on (*Network*, see below) and reboot.
+2. *Network*, *FujiNet (FujiNet-PC)*: on (it shows *waiting*, or
+   *connected*). The ADAM starts again. The screen shows the address and
+   port for FujiNet-PC (`FujiNet: 192.168.1.50:9997`): the port is
+   *FujiNet Port*, 9997 by default, FujiNet-PC's own default.
+3. In FujiNet-PC's `fnconfig.ini`, turn Bus over IP on with that address
+   and port:
+
+   ```
+   [BOIP]
+   enabled=1
+   host=192.168.1.50
+   port=9997
+   ```
+
+   and start FujiNet-PC. When it connects ("FujiNet connected"), the ADAM
+   starts again and boots FujiNet's CONFIG, where its hosts and disks are
+   chosen, and a disk mounted is started with *Quick Boot* (Smart Key VI).
+
+The drives BMAdam has a disk or data pack in stay BMAdam's; an empty one
+is left to FujiNet, for its disks there. On a ColecoVision there is no
+FujiNet (it has no AdamNet).
 
 ## Networking and the web UI
 
-BMTRS80 can join your network over Ethernet or Wi-Fi and serve a web page
+BMAdam can join your network over Ethernet or Wi-Fi and serve a web page
 for managing the SD card from any browser on the same network, so files can
 be copied to and from the Pi without taking the card out. It is the web UI
 from BMC64.
@@ -279,23 +276,23 @@ The web UI has:
 
 - **Dashboard**: the Pi's model, address, uptime, temperature, power and
   throttling warnings and free space on the card. Buttons to **Restart**
-  the TRS-80 (as switching it off and on), **Reboot** BMTRS80, **Shut
+  the machine (as switching it off and on), **Reboot** BMAdam, **Shut
   Down** (the Pi halts; switch it off, then on again to restart; a Pi 400
   switches itself off, and its power key starts it again), and **Disable
   Web UI** until the next reboot.
 - **Files**: browse the SD card and USB sticks (a button for each drive
   while a stick is plugged in; reload the page after plugging one in);
   upload (or drag and drop) files into a folder, download, rename, delete,
-  and create folders. Clicking a disk image **starts it**: it goes in drive
-  :0 and the TRS-80 starts from it; a program (`.cmd`) is run, a cassette
-  goes in the recorder and a saved state (`.t8s`) is loaded.
-  `cmdline.txt`, `config.txt`, `bmtrs80.cfg`, `bmtrs80.t8c` and
+  and create folders. Clicking a disk image or data pack **starts it**: it
+  goes in disk drive 1 (or the data drive) and the ADAM starts from it; a
+  cartridge goes in the slot and starts.
+  `cmdline.txt`, `config.txt`, `bmadam.cfg` and
   `wpa_supplicant.conf` can be **edited** in the browser; changes take
   effect after a reboot, and the previous version is kept as `.bak`.
 
 Uploads can't overwrite `cmdline.txt`, `config.txt` or `wpa_supplicant.conf`
 (edit them instead), or anything in `firmware`. Everything else, including
-the kernels, can be replaced, so a new build of BMTRS80 can be uploaded and
+the kernels, can be replaced, so a new build of BMAdam can be uploaded and
 started with **Reboot**. A mistake in `cmdline.txt` or `config.txt` can stop
 the Pi starting, and then needs the card in a computer (the `.bak` copy
 makes that easy).
@@ -311,30 +308,38 @@ example `timezone=600` for UTC+10.
 ## Options
 
 `cmdline.txt` is a single line of `name=value` options separated by spaces.
-BMTRS80's menu saves the options it changes to `bmtrs80.cfg`, one
+BMAdam's menu saves the options it changes to `bmadam.cfg`, one
 `name=value` per line, and those win over `cmdline.txt`. Either file can be
-edited from the web UI. SDLTRS's own options are in `bmtrs80.t8c` (see
-SDLTRS's documentation for them).
+edited from the web UI.
 
 | Option              | Values                       | Default  | What it does |
 |---------------------|------------------------------|----------|--------------|
+| `colecovision`      | `0`, `1`                     | `0`      | A ColecoVision instead of an ADAM (Machine) |
+| `sgm`               | `0`, `1`                     | `1`      | The ColecoVision's Super Game Module (Machine) |
+| `cartridge`         | path                         | none     | The cartridge in the slot |
+| `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
+| `datapack`          | path                         | none     | The data pack in the data drive |
+| `keyboard_controller` | `0`, `1`                   | `0`      | The keyboard is hand controller 1 (F11) |
+| `fujinet`           | `0`, `1`                     | `0`      | FujiNet-PC can connect (Network, FujiNet; see FujiNet) |
+| `fujinet_port`      | 1 to 65535                   | `9997`   | The port FujiNet-PC connects to (Network, FujiNet Port) |
+| `joy1`, `joy2`      | `pad1`, `pad2`, `gpio1`, `gpio2`, `none` | `pad1`, `pad2` | What hand controllers 1 and 2 are (Hand Controllers) |
 | `aspect`            | number                       | `1.0`    | Multiplies the width of the picture |
-| `disk_activity`     | `0`, `1`                     | SDLTRS's | SDLTRS's disk drive lights (Video, Show Disk Lights) |
+| `disk_activity`     | `0`, `1`                     | `1`      | The disk light (Video, Show Disk Activity) |
 | `scale`             | 0.1 to 1.0                   | `1.0`    | Height of the picture as a fraction of the screen (Video, Screen Size; less for a TV that cuts off the edges) |
 | `smooth`            | `0`, `1`                     | `0`      | Bilinear filtering instead of sharp pixels |
 | `crt_shader`        | `0`, `1`                     | `0`      | CRT look (scanlines) from BMC64 |
 | `crt_curvature`     | `0`, `1`                     | `0`      | With `crt_shader`, a curved screen |
 | `crt_gpu`           | `0`, `1`                     | `1`      | Pi 4 and 5: the 3D GPU draws the smooth and CRT pictures; `0` has the ARM draw them (see [PI4.md](PI4.md)) |
 | `resolution`        | `auto`, `1920x1080`, `1280x720` | `auto` | Pi 5 only, with `video_driver=kms`: the display's resolution; `auto` keeps the one the firmware chose (the Pi 5's firmware ignores `hdmi_mode`) |
-| `video_driver`      | `kms`, `hvs`, `firmware`     | `kms`    | Pi 4 and 5: `kms` runs the display at 60 Hz; `hvs` leaves the mode set in `config.txt`; `firmware` uses the firmware's framebuffer, if the others give trouble (see [PI4.md](PI4.md) and [PI5.md](PI5.md)) |
-| `palette`           | `0` to `3`                   | `0`      | The monitor (Video, Monitor): as SDLTRS draws it, green, amber, paper white |
+| `video_driver`      | `kms`, `hvs`, `firmware`     | `kms`    | Pi 4 and 5: `kms` runs the display at the ADAM's rate; `hvs` leaves the mode set in `config.txt`; `firmware` uses the firmware's framebuffer, if the others give trouble (see [PI4.md](PI4.md) and [PI5.md](PI5.md)) |
+| `vsync`             | `auto`, `on`, `off`          | `auto`   | Each frame on its own display refresh (`auto`: when the display runs within 2% of 59.92 Hz) |
+| `palette`           | `0` to `3`                   | `0`      | The colours (Video, Colours): the data sheet's, black and white, strong, green monitor |
 | `volume`            | 0 to 100                     | `100`    | Sound volume |
+| `sound`             | `0`, `1`                     | `1`      | Sound |
 | `audio_out`         | `auto`, `hdmi`, `headphones` | `auto`   | Where the sound goes (`auto`: HDMI, or the headphone jack if the display takes no sound) |
 | `audio_buffer_ms`   | 20 to 500                    | `60`     | Sound buffer; raise it if the sound breaks up (at least 40 on the Pi 5 and 32 on the Pi 4: a shorter one is raised to that, as their HDMI sound takes whole blocks) |
 | `task_time_us`      | microseconds                 | `1000` (Pi 4 and 5), `0` (older) | The least time the network, Wi-Fi and the web UI get each frame; `0` is one turn a frame |
 | `gpio_joysticks`    | `0`, `1`                     | `0`      | Joysticks on the GPIO header |
-| `auto_dos`          | `0`, `1`                     | `1`      | The model's DOS goes in drive :0 when it is empty (Disks, Put the Model's DOS in Drive :0) |
-| `joystick`          | `pad1`, `pad2`, `gpio1`, `gpio2`, `none` | `pad1` | What moves the TRS-80's joystick (Joystick) |
 | `enable_logging`    | `off`, `uart`, `file`        | `off`    | Where the log goes (see Logging) |
 | `network`           | `off`, `ethernet`, `wifi`    | `off`    | Networking (see Networking and the web UI) |
 | `webui`             | `0`, `1`                     | `1`      | Web UI when networking is on |
@@ -344,16 +349,15 @@ SDLTRS's documentation for them).
 
 ## Logging
 
-BMTRS80 logs what it is doing, which helps when something doesn't work:
-the version, the display and sound set up, the ROMs found and the files
-made from them, the model, devices coming and going, network status, and
-SDLTRS's own messages. Choose where it goes with `enable_logging` in
+BMAdam logs what it is doing, which helps when something doesn't work:
+the version, the display and sound set up, the ROMs found, the machine,
+the media in the drives, devices coming and going, and network status. Choose where it goes with `enable_logging` in
 `cmdline.txt`:
 
 - **Off** (the default, also when `enable_logging` isn't set): no log.
 - **UART**: the serial port, GPIO14 TX and GPIO15 RX at 115200 baud
   (all boards, the Pi 5 too). Needs a USB serial adapter.
-- **File**: the serial port, and `bmtrs80.log` in the root of the SD
+- **File**: the serial port, and `bmadam.log` in the root of the SD
   card. The file starts with what was logged since boot, is written to the
   card every few seconds (and is complete after a crash, a hang or
   switching off), and starts again at boot once it is over 1 MB. Download
@@ -362,15 +366,17 @@ SDLTRS's own messages. Choose where it goes with `enable_logging` in
 
 ## Troubleshooting
 
-**SDLTRS's stand-in ROM says the ROM is missing**: copy that model's ROM
-to the `roms` folder (see [ROMS.txt](ROMS.txt)) and reboot. The log (see
-Logging) says what BMTRS80 made from the chips there.
+**It says the ROMs are missing**: copy them to the `roms` folder (see
+[ROMS.txt](ROMS.txt)) and reboot. The log (see Logging) lists the ROMs it
+found.
 
-**A Model 4P says "Boot sector not found on disk"**: put LS-DOS (or
-another Model 4 disk) in drive :0 and switch it off and on.
+**The ADAM starts SmartWriter, not the disk**: the disk has nothing to
+start (a data disk), or isn't an ADAM disk image. *Disks and Data Pack*
+shows what is in each drive.
 
-**LS-DOS asks for the date again and again**: LS-DOS 6.3.1's dates end in
-2011. Type an earlier one.
+**A game asks for a number and the keyboard does nothing**: games read the
+hand controller's keypad, which the digits press (above); a gamepad's X and
+Y are 1 and 2.
 
 **No picture**: uncomment `hdmi_safe=1` in `config.txt`. If that works, your
 display doesn't accept 720p at 60 Hz; try another `hdmi_mode`.

@@ -1,40 +1,41 @@
-# Updating SDLTRS and Circle
+# Updating adamcore and Circle
 
-## SDLTRS
+## adamcore
 
-SDLTRS is a git submodule in `third_party/sdltrs`:
-https://codeberg.org/JenGun/SDLTRS (Jens Guenther's, with releases on
-SourceForge as sdltrs). It is used unmodified; everything specific to
-BMTRS80 is in `src/port/`:
+adamcore is a git submodule in `third_party/adamcore`:
+https://github.com/tschak909/adamcore (Thomas Cherryhomes's). BMAdam
+changes it once, `src/patches/adamcore_block_devices_patch.diff`, which
+`src/patches/apply_adamcore_patches.sh` applies whenever the kernel or the
+PC simulator is built (so the submodule shows as modified); everything
+else specific to BMAdam is in `src/port/`:
 
-| File | What it has to do with SDLTRS |
+| File | What it has to do with adamcore |
 |---|---|
-| `src/port/sdltrs.mk` | The list of SDLTRS source files to compile (its `src/Makefile`, without `main.c`, the debugger and the X11 clipboard), and its compiler options (`-DNOX -DAUDIO`) |
-| `src/port/compat/SDL.h` | The SDL 1.2 functions, types and constants SDLTRS uses, with SDL 1.2's values |
-| `src/port/sdl_shim.c` | Those functions on the Pi. SDLTRS's SDL 1.2 code (its `#ifndef SDL2` parts) is what runs |
-| `src/port/compat/sys/termios.h` | What `trs_uart.c` needs from termios, which circle-newlib lacks |
-| `src/port/platform.c` | Starts SDLTRS as its `main.c` does; calls `trs_reset()`, `trs_disk_insert()`, `trs_state_save()` and the rest |
-| `src/port/input.c` | Calls `trs_joy_hat()`, `trs_joy_button_down()` and `trs_joy_button_up()` |
-| `tools/make_font.py` | Reads `src/trs_chars.c` for the menu's font |
+| `src/port/adamcore.mk` | The list of adamcore's source files to compile (its `adamcore-sources.cmake`, without `net_posix.c` and `net_win32.c`) |
+| `src/port/adamcore_net.c` | Its `src/net.h` functions, which do nothing (BMAdam has no FujiNet link) |
+| `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device and controller calls; reads its `palette_rgb` and VDP for the colours and the tests |
+| `src/patches/adamcore_block_devices_patch.diff` | `adamcore_set_block_ops()`: AdamNet's devices 4 to 8 served by the host (`src/adamnet.c`) |
 
-To move to a newer SDLTRS:
+To move to a newer adamcore:
 
-1. Point the submodule at the new commit.
-2. Compare `src/Makefile`'s `SRCS` with `SDLTRS_SRCS` in
-   `src/port/sdltrs.mk`, and build: a function SDLTRS starts to use from
-   SDL shows as a missing symbol, to add to `compat/SDL.h` and
-   `sdl_shim.c`. Check `main.c` against `bmtrs80_main()`, and
-   `trs_options.c`'s option names against `write_first_config()`.
-3. Build and test on the PC first: `tools/hostsim/run_tests.sh` (with
-   `BMTRS80_ROMS` set to a folder with MAME's TRS-80 sets), and try some
-   programs in the live simulator (`tools/hostsim/live.sh`). Then build
-   the kernels (`./build_sdcard.sh`) and try them on a Pi.
-4. Update the commit in `docs/THIRD_PARTY.md`, and `sdcard/licenses/sdltrs.txt`
-   if its licences changed, and commit:
+1. Point the submodule at the new commit (`git -C third_party/adamcore
+   checkout .` first, to take the patch off).
+2. Build the PC simulator (`make -C tools/hostsim`): the patch is applied
+   then. If it doesn't apply, make the change again in the new
+   `src/adamnet.c` and `include/adamcore.h` and write the patch anew
+   (`git -C third_party/adamcore diff > src/patches/adamcore_block_devices_patch.diff`).
+   If adamcore has drives of its own by then, the patch may not be needed.
+3. Compare `adamcore-sources.cmake` with `ADAMCORE_SRCS` in
+   `src/port/adamcore.mk`.
+4. Build and test on the PC first: `tools/hostsim/run_tests.sh` (with
+   `BMADAM_ROMS` and `BMADAM_MEDIA` set, see `docs/SIMULATOR.md`), and try
+   some software in the live simulator (`tools/hostsim/live.sh`). Then
+   build the kernels (`./build_sdcard.sh`) and try them on a Pi.
+5. Update the commit in `docs/THIRD_PARTY.md` and commit:
 
    ```
-   git add third_party/sdltrs src/port docs/THIRD_PARTY.md sdcard/licenses/sdltrs.txt
-   git commit -m "Update SDLTRS to <commit>"
+   git add third_party/adamcore src/port src/patches docs/THIRD_PARTY.md
+   git commit -m "Update adamcore to <commit>"
    ```
 
 ## circle-stdlib (Circle and newlib)

@@ -1,17 +1,17 @@
 /*
- * osd.h - BMTRS80's on-screen display: menus, file browser, text entry.
+ * osd.h - BMAdam's on-screen display: menus, file browser, text entry.
  *
- * BMTRS80 draws its own menus (the TRS-80's disks, programs and model,
- * and BMTRS80's settings), straight into the display's frame buffer, in
- * the style of a TRS-80's screen. SDLTRS's own menu (F7) is SDLTRS's. While
- * the display is open the emulation is paused.
+ * adamcore has no menus, so BMAdam draws its own (everything about the
+ * emulated machine, and BMAdam's settings), straight into the display's
+ * frame buffer, in the colours of SmartWriter's screen. While the display
+ * is open the emulation is paused.
  *
- * This file is part of BMTRS80, a bare metal TRS-80 emulator for
+ * This file is part of BMAdam, a bare metal Coleco ADAM emulator for
  * the Raspberry Pi. See LICENSE for licensing details.
  */
 
-#ifndef BMTRS80_OSD_H_
-#define BMTRS80_OSD_H_
+#ifndef BMADAM_OSD_H_
+#define BMADAM_OSD_H_
 
 #include <stddef.h>
 #include <stdint.h>
@@ -114,4 +114,4 @@ void osd_draw_disk_status(uint16_t *fb, int pitch_px, int w, int h,
 }
 #endif
 
-#endif /* BMTRS80_OSD_H_ */
+#endif /* BMADAM_OSD_H_ */

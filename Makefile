@@ -1,5 +1,5 @@
 #
-# Makefile for the BMTRS80 kernel image.
+# Makefile for the BMAdam kernel image.
 #
 # Run ./make_all.sh once first; it builds circle-stdlib and then this.
 # After that "make" rebuilds the kernel image for the board circle-stdlib is
@@ -20,22 +20,21 @@ include third_party/circle-stdlib/Config.mk
 # pick the board's display and sound code.
 include $(CIRCLEHOME)/Config.mk
 
-BMTRS80_VERSION ?= $(shell tools/version.sh --semver)
-BMTRS80_GIT ?= $(shell tools/version.sh --git)
-SDLTRS := third_party/sdltrs/src
-# The SDLTRS commit the submodule is at.
-SDLTRS_VERSION := $(shell git -C third_party/sdltrs rev-parse --short HEAD 2>/dev/null || echo unknown)
+BMADAM_VERSION ?= $(shell tools/version.sh --semver)
+BMADAM_GIT ?= $(shell tools/version.sh --git)
+# The adamcore commit the submodule is at.
+ADAMCORE_VERSION := $(shell git -C third_party/adamcore rev-parse --short HEAD 2>/dev/null || echo unknown)
 
-include src/port/sdltrs.mk
+include src/port/adamcore.mk
 
 BUILD := build
-SDLTRS_OBJS := $(addprefix $(BUILD)/sdltrs/,$(SDLTRS_SRCS:.c=.o))
-SDLTRS_LIB := $(BUILD)/libsdltrs.a
+ADAMCORE_OBJS := $(addprefix $(BUILD)/adamcore/,$(ADAMCORE_SRCS:.c=.o))
+ADAMCORE_LIB := $(BUILD)/libadamcore.a
 
 OBJS = src/main.o src/kernel.o src/logging.o src/options.o \
        src/port/platform.o src/port/menu.o src/port/osd.o \
        src/port/fswrap.o src/port/usbsticks.o src/port/posix_extra.o \
-       $(addprefix src/port/,$(SDLTRS_PORT_SRCS:.c=.o)) \
+       $(addprefix src/port/,$(ADAMCORE_PORT_SRCS:.c=.o)) \
        src/network.o src/network_time_sync.o \
        src/webui/webui.o src/webui/webui_http.o src/webui/webui_fs.o \
        src/webui/webui_machine.o src/webui/webui_assets.o \
@@ -71,34 +70,33 @@ include $(CIRCLEHOME)/Rules.mk
 
 INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 
-# See src/port/fswrap.c; exit() is SDLTRS's Quit (platform.c).
+# See src/port/fswrap.c.
 LDFLAGS += --wrap=stat --wrap=lstat --wrap=open --wrap=fopen --wrap=opendir \
-           --wrap=readdir --wrap=closedir --wrap=unlink --wrap=rename --wrap=mkdir \
-           --wrap=exit
+           --wrap=readdir --wrap=closedir --wrap=unlink --wrap=rename --wrap=mkdir
 
-VERSION_DEFINES = -DBMTRS80_VERSION=\"$(BMTRS80_VERSION)\" \
-                  -DBMTRS80_GIT=\"$(BMTRS80_GIT)\" -DSDLTRS_GIT=\"$(SDLTRS_VERSION)\"
+VERSION_DEFINES = -DBMADAM_VERSION=\"$(BMADAM_VERSION)\" \
+                  -DBMADAM_GIT=\"$(BMADAM_GIT)\" -DADAMCORE_GIT=\"$(ADAMCORE_VERSION)\"
 CFLAGS += $(VERSION_DEFINES)
 CPPFLAGS += $(VERSION_DEFINES)
 
 src/port/%.o src/port/%.d: CFLAGS += -std=gnu11
 
-# SDLTRS: compiled into build/ so the submodule stays clean, with its
-# own options (sdltrs.mk). A static pattern rule: Circle's own %.o: %.c
-# (Rules.mk) would otherwise be tried first (make 3.81, macOS's, takes
-# the first rule that matches).
-$(SDLTRS_OBJS): $(BUILD)/sdltrs/%.o: $(SDLTRS)/%.c src/port/compat/SDL.h
+# adamcore: compiled into build/ so the submodule stays as it is (but for
+# its patch), with its own options (adamcore.mk). A static pattern rule:
+# Circle's own %.o: %.c (Rules.mk) would otherwise be tried first (make
+# 3.81, macOS's, takes the first rule that matches).
+$(ADAMCORE_OBJS): $(BUILD)/adamcore/%.o: $(ADAMCORE)/src/%.c
 	@mkdir -p $(dir $@)
 	@echo "  CC    $<"
-	@$(CC) $(CFLAGS) $(SDLTRS_CFLAGS) -c -o $@ $<
+	@$(CC) $(CFLAGS) $(ADAMCORE_CFLAGS) -c -o $@ $<
 
-$(SDLTRS_LIB): $(SDLTRS_OBJS)
+$(ADAMCORE_LIB): $(ADAMCORE_OBJS)
 	@echo "  AR    $@"
 	@rm -f $@
-	@$(AR) cr $@ $(SDLTRS_OBJS)
+	@$(AR) cr $@ $(ADAMCORE_OBJS)
 
-# The port's files see SDLTRS's headers and compat/SDL.h.
-src/port/%.o src/port/%.d: CFLAGS += -I src/port/compat -I $(SDLTRS)
+# The port's files see adamcore's headers.
+src/port/%.o src/port/%.d: CFLAGS += -I $(ADAMCORE)/include -I $(ADAMCORE)/src
 
 # The web UI's pages are compiled in. Regenerate them when they change.
 WEBUI_ASSETS = $(shell find src/webui/assets -type f)
@@ -106,7 +104,7 @@ src/webui/webui_assets.c: $(WEBUI_ASSETS) tools/gen_webui_assets.py
 	@echo "  GEN   $@"
 	@python3 tools/gen_webui_assets.py
 
-$(TARGET).img: $(SDLTRS_LIB)
+$(TARGET).img: $(ADAMCORE_LIB)
 
 ifneq ($(filter 4 5,$(RASPPI)),)
 VIDEOCORE_LIBS :=
@@ -120,7 +118,7 @@ VIDEOCORE_LIBS := \
 	$(CIRCLEHOME)/addon/linux/liblinuxemu.a
 endif
 
-LIBS := $(SDLTRS_LIB) \
+LIBS := $(ADAMCORE_LIB) \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \

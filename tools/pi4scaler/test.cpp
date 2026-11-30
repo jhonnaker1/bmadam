@@ -17,7 +17,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Modified for BMApple2, BMAtariST, BMTI994A and BMTRS80.
+// Modified for BMApple2, BMAtariST, BMTI994A, BMTRS80 and BMAdam.
 //
 // Tests the shared Pi 4/5 ARM smooth scaling and CRT shader (src/av/scaler.*)
 // on the PC:
@@ -28,7 +28,7 @@
 //  - how long a frame takes on one core of this PC;
 //  - the pictures are written to tools/pi4scaler/out/ as PPM files.
 //
-// BMTRS80's source is RGB565 (BMA800XL's is 8-bit indexed): the test card is
+// BMAdam's source is RGB565 (BMA800XL's is 8-bit indexed): the test card is
 // drawn with BMA800XL's palette and converted, so the checks are the same.
 //
 //   tools/pi4scaler/run_tests.sh
@@ -43,10 +43,10 @@
 #include <string.h>
 #include <vector>
 
-// BMTRS80's frame buffer (src/port/platform.c): the Model 4's 80x24
-// screen with its border, lines doubled (screen.c), all shown.
-static const int SrcW = 644, SrcH = 492;
-static const int ViewX = 0, ViewY = 0, ViewW = 644, ViewH = 492;
+// BMAdam's frame buffer (src/port/platform.c): 640x480, of which the
+// ADAM's picture with its border, doubled (screen.c), is shown.
+static const int SrcW = 640, SrcH = 480;
+static const int ViewX = 0, ViewY = 0, ViewW = 568, ViewH = 480;
 
 static int g_failed = 0;
 

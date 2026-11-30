@@ -1,46 +1,26 @@
-The TRS-80's ROMs
-=================
+The ADAM's ROMs
+===============
 
-The Model I, III and 4 start from Tandy's ROMs (Microsoft's BASIC in
-them). They are copyrighted, so they are not on the card: copy your own
-into this folder (roms). The Model 4P needs none: SDLTRS has a free boot
-ROM for it (Peter Cervasio's, from xtrs), which starts LS-DOS 6.3.1 from
-a disk.
+Coleco's ROMs are copyrighted, so they are not on the card: copy your own
+into this folder (roms). BMAdam looks for them by name, in any case:
 
-The files SDLTRS starts from
-----------------------------
+  The ColecoVision's BIOS (OS 7), 8K       OS7.ROM, COLECO.ROM or BIOS.ROM
+  The ADAM's operating system (EOS), 8K    EOS.ROM
+  SmartWriter, the ADAM's word processor,  WRITER.ROM
+  32K
 
-  level2.rom   the Model I's Level II BASIC (12K)
-  model3.rom   the Model III's ROM (14K); the Model 4 starts from it too
-  model4p.rom  the Model 4P's boot ROM (4K), if you want Tandy's own
+These are the names ADAM emulators (ADAMEm, ColEm) have long used. A
+ColecoVision needs only the BIOS; an ADAM all three.
 
-Or MAME's sets, unzipped here
------------------------------
+MAME's sets, unzipped into this folder, do as well:
 
-BMTRS80 puts the chips together into those files when it starts:
+  adam.zip     os7.u2                  the BIOS
+               eos 6 rev 57 08dd.u22   EOS (16K: its first half is EOS)
+               wp_r80.rom              SmartWriter
+  coleco.zip   313_10031-4005_73108a.u2   the BIOS
 
-  trs80l2.zip  rom-a.z1, rom-b.z2, rom-c.z3            -> level2.rom
-  trs80m3.zip  8041364.u104, 8040332.u105,
-               8040316c.u106 (or 8040316b.u106)       -> model3.rom
-               or trs80m4/trs80m4.rom                  -> model3.rom
-               trs80m4p/8075332.u69                    -> model4p.rom
+Only those files are read; the others in the sets (the AdamNet devices'
+processors, "alf" chips) aren't needed.
 
-The chips can be in this folder or in a folder named after the set
-(roms/trs80m3/8041364.u104).
-
-Without them
-------------
-
-A model without its ROM starts SDLTRS's stand-in, which says so. The
-menu (F12, Machine) shows which ROM each model uses.
-
-LDOS and LS-DOS
----------------
-
-Each model starts its own DOS from the disks folder by itself: LDOS 5.3.1
-(ld1-531.dsk, the Model I; ld3-531.dsk, the Model III and the Model 4 in
-its Model III mode), which are on the card, and LS-DOS 6.3.1 (ld4-631.dsk,
-the Model 4P). LS-DOS isn't on the card (its disk also has Microsoft's
-BASIC): get the Model 4 disk image (ld4-631.zip) from Tim Mann's site,
-https://tim-mann.org/misosys.html, and unzip ld4-631.dsk into the disks
-folder. Their dates end in 2011: type a date before 2012.
+The ROMs are read when BMAdam starts, and when the machine is changed in
+the menu (F12, Machine).

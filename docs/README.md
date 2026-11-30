@@ -1,12 +1,12 @@
-# BMTRS80 documentation
+# BMAdam documentation
 
-## Using BMTRS80
+## Using BMAdam
 
 | Document | What it covers |
 |---|---|
 | [INSTALLATION.md](INSTALLATION.md) | What you need, preparing the SD card, first start |
-| [USER_GUIDE.md](USER_GUIDE.md) | The ROMs, the models, disks, programs and cassettes, saved states, the menu, the keyboard, the joystick, the display, networking and the web UI, all `cmdline.txt` options, logging, troubleshooting |
-| [ROMS.txt](ROMS.txt) | The TRS-80's ROMs: which files, from MAME or elsewhere, and LS-DOS (`roms/README.txt` on the card) |
+| [USER_GUIDE.md](USER_GUIDE.md) | The ROMs, ADAM or ColecoVision, disks, data packs and cartridges, the menu, the keyboard, the hand controllers, the display, networking and the web UI, all `cmdline.txt` options, logging, troubleshooting |
+| [ROMS.txt](ROMS.txt) | The ADAM's ROMs: which files, from MAME or elsewhere (`roms/README.txt` on the card) |
 | [PI4.md](PI4.md) | The Raspberry Pi 4 B and Pi 400 |
 | [PI5.md](PI5.md) | The Raspberry Pi 5, Pi 500 and Pi 500+ |
 | [SDCARD_README.txt](SDCARD_README.txt) | The README on the SD card |
@@ -16,6 +16,6 @@
 | Document | What it covers |
 |---|---|
 | [BUILDING.md](BUILDING.md) | Building the kernels and the SD card |
-| [SIMULATOR.md](SIMULATOR.md) | Testing and debugging BMTRS80 on a PC, playing it live in a browser, and getting a log from the Pi |
-| [UPDATING.md](UPDATING.md) | Moving to a new SDLTRS or Circle |
+| [SIMULATOR.md](SIMULATOR.md) | Testing and debugging BMAdam on a PC, playing it live in a browser, and getting a log from the Pi |
+| [UPDATING.md](UPDATING.md) | Moving to a new adamcore or Circle |
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Third-party software and licences |

@@ -17,15 +17,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Modified for BMApple2, BMAtariST, BMTI994A and BMTRS80.
+// Modified for BMApple2, BMAtariST, BMTI994A, BMTRS80 and BMAdam.
 //
 // Reads key=value options from cmdline.txt on the SD card, and from
-// bmtrs80.cfg, where the BMTRS80 menu saves its settings. A setting in
-// bmtrs80.cfg wins over the same option in cmdline.txt.
+// bmadam.cfg, where the BMAdam menu saves its settings. A setting in
+// bmadam.cfg wins over the same option in cmdline.txt.
 //
 
-#ifndef BMTRS80_OPTIONS_H_
-#define BMTRS80_OPTIONS_H_
+#ifndef BMADAM_OPTIONS_H_
+#define BMADAM_OPTIONS_H_
 
 #include <circle/bcmpropertytags.h>
 

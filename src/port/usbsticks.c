@@ -1,5 +1,5 @@
 /*
- * usbsticks.c - USB sticks for SDLTRS.
+ * usbsticks.c - USB sticks for BMAdam.
  *
  * The kernel mounts up to three FAT USB sticks as the FatFs volumes "USB:",
  * "USB2:" and "USB3:" (src/kernel.cpp, from BMA800XL). The menu's file
@@ -7,17 +7,16 @@
  * as a folder of that name in the card's top folder ("/USB:"), and a path
  * in it ("/USB:/games/x.dsk") stands for the stick's ("USB:/games/x.dsk").
  * On the Pi, fswrap.c puts the folders in the listing and the paths through
- * bmtrs80_usb_path() for every file call SDLTRS makes; SDLTRS is
- * unchanged.
+ * bmadam_usb_path() for every file call.
  *
- * Pulling a stick out takes the disks loaded from it out of their drives
- * (once a second, from platform.c); bmtrs80.cfg keeps them, so they are
- * put in again at the next boot with the stick in. A program (.cmd) is
- * read into memory when it is run, so it stays there.
+ * Pulling a stick out takes the disks and data packs loaded from it out of
+ * their drives (once a second, from platform.c); bmadam.cfg keeps them, so
+ * they are put in again at the next boot with the stick in. A cartridge is
+ * read into memory when it goes in, so it stays in the slot.
  *
  * From BMTI994A's usbsticks.c (after BMApple2's and BMA800XL's USB sticks).
  *
- * This file is part of BMTRS80, a bare metal TRS-80 emulator for the
+ * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
  */
 
@@ -26,7 +25,8 @@
 #include <strings.h>
 
 #include "../host.h"
-#include "bmtrs80.h"
+#include "adam_machine.h"
+#include "bmadam.h"
 
 /* The folder names the sticks have in the card's top folder. */
 static const char *const kVolume[HOST_USB_STICKS] = {"USB:", "USB2:", "USB3:"};
@@ -35,7 +35,7 @@ static const char *const kVolume[HOST_USB_STICKS] = {"USB:", "USB2:", "USB3:"};
    the simulator) or the slashes at its start. */
 static const char *after_root(const char *path)
 {
-	const char *root = bmtrs80_sd_root();
+	const char *root = bmadam_sd_root();
 	size_t len = strlen(root);
 	while (len > 0 && root[len - 1] == '/')
 		len--;
@@ -46,7 +46,7 @@ static const char *after_root(const char *path)
 	return path;
 }
 
-int bmtrs80_usb_path(const char *path, char *out, size_t size)
+int bmadam_usb_path(const char *path, char *out, size_t size)
 {
 	const char *p;
 	int n;
@@ -69,10 +69,10 @@ int bmtrs80_usb_path(const char *path, char *out, size_t size)
 	return -1;
 }
 
-int bmtrs80_usb_stick_of(const char *path)
+int bmadam_usb_stick_of(const char *path)
 {
 	char real[1024];
-	int n = bmtrs80_usb_path(path, real, sizeof(real));
+	int n = bmadam_usb_path(path, real, sizeof(real));
 	if (n >= 0 || path == NULL)
 		return n;
 	/* A stick's own path ("USB:/x.dsk", or "usb/x.dsk" in the simulator) */
@@ -86,7 +86,7 @@ int bmtrs80_usb_stick_of(const char *path)
 	return -1;
 }
 
-int bmtrs80_usb_is_card_root(const char *path)
+int bmadam_usb_is_card_root(const char *path)
 {
 	const char *p;
 	if (path == NULL)
@@ -99,7 +99,7 @@ int bmtrs80_usb_is_card_root(const char *path)
 	return *p == '\0' || strcmp(p, ".") == 0 || strcmp(p, "./") == 0;
 }
 
-const char *bmtrs80_usb_folder(int i)
+const char *bmadam_usb_folder(int i)
 {
 	int n;
 	for (n = 0; n < HOST_USB_STICKS; n++) {
@@ -109,24 +109,24 @@ const char *bmtrs80_usb_folder(int i)
 	return NULL;
 }
 
-/* Takes the disks loaded from stick N out of their drives. SDLTRS writes
-   to a disk image as the TRS-80 does; the stick is gone now, so what is
-   left can't be. bmtrs80.t8c still names them if it was saved. */
+/* Takes the disks and data packs loaded from stick N out of their drives.
+   What the ADAM wrote went straight to them; bmadam.cfg still names
+   them. */
 static void eject_stick(int n)
 {
 	int ejected = 0;
 	int drive;
-	for (drive = 0; drive < BMTRS80_DRIVES; drive++) {
-		const char *path = bmtrs80_disk(drive);
-		if (path[0] == '\0' || bmtrs80_usb_stick_of(path) != n)
+	for (drive = 0; drive < ADAM_DRIVES; drive++) {
+		const char *path = adam_media_path(drive);
+		if (path[0] == '\0' || bmadam_usb_stick_of(path) != n)
 			continue;
-		bmtrs80_set_disk(drive, NULL);
+		adam_media_insert(drive, NULL);
 		ejected++;
 	}
-	printf("BMTRS80: USB stick %s removed: %d disk(s) taken out\n", kVolume[n], ejected);
+	printf("BMAdam: USB stick %s removed: %d disk(s) taken out\n", kVolume[n], ejected);
 }
 
-void bmtrs80_check_usb_sticks(void)
+void bmadam_check_usb_sticks(void)
 {
 	static unsigned last[HOST_USB_STICKS];
 	int n;

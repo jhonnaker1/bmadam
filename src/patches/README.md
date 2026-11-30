@@ -1,4 +1,4 @@
-# BMTRS80 Patches
+# BMAdam Patches
 
 ## Circle
 
@@ -13,10 +13,10 @@ Patches are applied to the submodule revisions pinned by circle-stdlib v21
 | Patch | Description |
 | --- | --- |
 | `circle_bolt_keyboard_patch.diff` | Adds Logitech Bolt keyboard receiver support (from BMC64). |
-| `circle_linux_bug_patch.diff` | Turns off `BUG_ON`. Circle's Linux emulation, which VCHIQ uses for the display and sound, asserts with `BUG_ON` that it only runs on core 0; BMTRS80 calls it from core 1, where the emulator runs (as BMC64 does with VICE). Without it the Pi halts with `mutex.cpp(9): assertion failed`. From BMC64's `circle_patch.diff`. |
+| `circle_linux_bug_patch.diff` | Turns off `BUG_ON`. Circle's Linux emulation, which VCHIQ uses for the display and sound, asserts with `BUG_ON` that it only runs on core 0; BMAdam calls it from core 1, where the emulator runs (as BMC64 does with VICE). Without it the Pi halts with `mutex.cpp(9): assertion failed`. From BMC64's `circle_patch.diff`. |
 | `circle_fatfs_fastseek_patch.diff` | Turns on FatFs's fast seek (`FF_USE_FASTSEEK` in `addon/fatfs/ffconf.h`), for `newlib_fastseek_patch.diff`. It changes FatFs's `FIL`, so circle-newlib must be built with it too (`make_all.sh` builds both). From BMNeXT. |
 | `circle_sysconfig_patch.diff` | Enables multi-core support and the USB FIQ in `sysconfig.h`. From BMC64's `circle_patch.diff`. Also saves the floating point registers on interrupts on the Pi Zero, as Circle already does on the Pi 2 and later with GCC 12 or newer; on its one core, interrupts would otherwise clobber the emulator's (BMC64's Pi Zero build does the same). |
-| `circle_tcp_receive_window_patch.diff` | Adds `CTCPConnection::SetReceiveWindow()`, which sets the TCP receive window, in segments, for connections opened after it (1 to 44; Circle's default is 10). BMTRS80 uses 10 on Ethernet and 44 (64,240 bytes, the largest that fits without window scaling) on Wi-Fi, for faster web UI uploads. From BMC64. |
+| `circle_tcp_receive_window_patch.diff` | Adds `CTCPConnection::SetReceiveWindow()`, which sets the TCP receive window, in segments, for connections opened after it (1 to 44; Circle's default is 10). BMAdam uses 10 on Ethernet and 44 (64,240 bytes, the largest that fits without window scaling) on Wi-Fi, for faster web UI uploads. From BMC64. |
 
 ## circle-newlib
 
@@ -28,4 +28,9 @@ library), reset first in the same way. From BMNeXT.
 | `newlib_fastseek_patch.diff` | Fast seek for files of 1 MB or more opened as they are (disk images): their cluster map is made when they are opened, so a seek back no longer follows the cluster chain from the file's start, a read from the SD card for every 128 clusters. A file in fast seek mode can't grow, so the map is let go before a write or seek past its end, and before truncating. |
 | `newlib_seek64_patch.diff` | 64-bit file positions in `lseek()` (`CGlueIO::LSeek()` and `_lseek()` took and gave an `int`, so a hard disk image's data past 2 GB couldn't be reached though FAT32's files go to 4 GB). A position past what FatFs can hold is `EOVERFLOW`, not wrapped round. From BMAmiga. |
 
-SDLTRS is not patched; see `docs/UPDATING.md`.
+adamcore is patched by `apply_adamcore_patches.sh` whenever the kernel or the PC simulator is built (see `docs/UPDATING.md`):
+
+- `adamcore_block_devices_patch.diff`: `adamcore_set_block_ops()`, the host serving AdamNet's disk and data pack drives (devices 4 to 8), which adamcore otherwise leaves to a FujiNet.
+- `adamcore_keyboard_nak_patch.diff`: a keyboard read with no key down is answered with a NAK instead of being left pending (ADAMLink II showed nothing until a key was pressed).
+- `adamcore_port_decode_patch.diff`: an ADAM decodes its I/O ports by A5 to A7, so writes to 20h-3Fh reach AdamNet's control and 60h-7Fh the memory map (the U.K. ADAM Subscribers' Cartsoft disks use 78h).
+- `adamcore_adam_sgm_patch.diff`: the Super Game Module on an ADAM too, adding its AY-3-8910 (the ADAM has the memory).

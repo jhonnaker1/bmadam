@@ -1,27 +1,31 @@
 /*
- * input.c - the keyboard, mouse and joysticks into SDLTRS, for BMTRS80.
+ * input.c - the keyboard, gamepads and joysticks into the ADAM or
+ * ColecoVision, for BMAdam.
  *
- * The keys pressed go to SDLTRS as SDL key events (sdl_shim.c), where its
- * own keyboard code makes them the TRS-80's: its keys are where an
- * American keyboard has them, and SDLTRS's function keys (F1 to F4, the
- * TRS-80's Clear and Break) work as in SDLTRS. F7 opens SDLTRS's own menu
- * for disks, models and its other settings.
+ * Once a frame, the keys pressed since go to the ADAM's keyboard
+ * (keymap.c), and its two hand controllers are set from what each is set
+ * to (joy1= and joy2=):
  *
- * Some of SDLTRS's keys aren't for a Pi without a desktop: F8 (quit), F9
- * (full screen) and Pause go nowhere. F12 and the power key, a gamepad's
- * Home button or Select and Start together are BMTRS80's: they ask for its
- * menu (or to switch off).
+ *   USB gamepad 1 or 2    the D-pad or left stick, A the left button, B the
+ *                         right; X 1 and Y 2 on the keypad, L '*' and R
+ *                         '#', Start 1 (most games start with a keypad key)
+ *   GPIO joystick 1 or 2  a joystick wired to the GPIO header (its fire
+ *                         button the left one)
  *
- * The joystick: SDLTRS emulates an Alpha Products joystick, which a USB
- * gamepad or a GPIO joystick (joystick=) moves, as SDL's joystick hat and
- * button would in SDLTRS (the numeric keypad's keys move it too: 8 up, 2
- * down, 4 left, 6 right, 0 fire). A gamepad's other buttons: X is Space, Y
- * and Start Enter.
+ * The PC's keyboard can be hand controller 1 instead of the ADAM's
+ * keyboard: the arrow keys, Space or Left Ctrl the left button, Left Alt or
+ * Left Shift the right one, the digits the keypad, '-' its '*' and '=' its
+ * '#'. It is on a ColecoVision, which has no keyboard, and on an ADAM
+ * running a cartridge (after its game reset); F11 switches otherwise. On
+ * the ADAM's keyboard, the digits, '-' and '=' still press hand controller
+ * 1's keypad keys as well (the ADAM's Super Games ask for them), and the
+ * numeric keypad is always its keypad (* and - '*', / and + '#').
  *
- * The mouse: SDLTRS's emulated mouse (for the programs that drive one
- * through its xtrsmous driver).
+ * F12, the power key, a gamepad's Home button or Select and Start together
+ * aren't the machine's: they ask for the menu (or to switch off), which
+ * the main loop (platform.c) opens between frames.
  *
- * This file is part of BMTRS80, a bare metal TRS-80 emulator for the
+ * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
  */
 
@@ -29,13 +33,9 @@
 #include <string.h>
 
 #include "../host.h"
-#include "bmtrs80.h"
-
-/* trs_sdl_keyboard.c */
-extern void trs_xlate_keysym(int keysym);
-extern void trs_joy_button_down(void);
-extern void trs_joy_button_up(void);
-extern void trs_joy_hat(unsigned char value);
+#include "adam_machine.h"
+#include "bmadam.h"
+#include "osd.h"
 
 /* Past a quarter of the range a stick counts as a direction. */
 #define STICK_LOW  (32768 - 8192)
@@ -48,47 +48,116 @@ static const char *const source_values[JOY_SOURCES] = {
 	"none", "pad1", "pad2", "gpio1", "gpio2"
 };
 
-static int source = -1;
+static int sources[2] = {-1, -1};
+static int keyboard_controller = -1;
 
-const char *bmtrs80_joystick_source_name(int s)
+const char *bmadam_joystick_source_name(int source)
 {
-	return s >= 0 && s < JOY_SOURCES ? source_names[s] : "";
+	return source >= 0 && source < JOY_SOURCES ? source_names[source] : "";
 }
 
-int bmtrs80_joystick_source(void)
+int bmadam_joystick_source(int n)
 {
-	if (source < 0) {
-		const char *value = host_option("joystick", "pad1");
+	if (n < 0 || n > 1)
+		return JOY_NONE;
+	if (sources[n] < 0) {
+		const char *value = host_option(n ? "joy2" : "joy1", n ? "pad2" : "pad1");
 		int s;
-		source = JOY_PAD1;
+		sources[n] = n ? JOY_PAD2 : JOY_PAD1;
 		for (s = 0; s < JOY_SOURCES; s++)
 			if (strcmp(value, source_values[s]) == 0)
-				source = s;
+				sources[n] = s;
 	}
-	return source;
+	return sources[n];
 }
 
-void bmtrs80_set_joystick_source(int s)
+void bmadam_set_joystick_source(int n, int source)
 {
-	if (s < 0 || s >= JOY_SOURCES)
+	if (n < 0 || n > 1 || source < 0 || source >= JOY_SOURCES)
 		return;
-	source = s;
-	bmtrs80_save_setting("joystick", source_values[s]);
+	sources[n] = source;
+	bmadam_save_setting(n ? "joy2" : "joy1", source_values[source]);
+}
+
+int bmadam_keyboard_is_controller(void)
+{
+	if (bmadam_colecovision() || adam_game_mode())
+		return TRUE;
+	if (keyboard_controller < 0)
+		keyboard_controller = bmadam_setting_on("keyboard_controller", FALSE);
+	return keyboard_controller;
+}
+
+void bmadam_set_keyboard_controller(int on)
+{
+	keyboard_controller = on != 0;
+	bmadam_save_setting("keyboard_controller", on ? "1" : "0");
+	bmadam_release_keys();
 }
 
 static int menu_requested;
 
-/* Keys held, so they can be let go before the menu opens. */
-static unsigned char held[256];
+/* ---- The keyboard as hand controller 1 ---------------------------------------- */
+
+/* The keypad key a PC key is, or -1. NUMBERS: the digits on the main
+   keyboard count too. */
+static int keypad_key(int usage, int numbers)
+{
+	if (usage >= USAGE_KP_1 && usage <= USAGE_KP_1 + 8)
+		return 1 + usage - USAGE_KP_1;
+	switch (usage) {
+	case USAGE_KP_0: return 0;
+	case USAGE_KP_MULTIPLY: case USAGE_KP_MINUS: return 10;
+	case USAGE_KP_DIVIDE: case USAGE_KP_PLUS: return 11;
+	}
+	if (!numbers)
+		return -1;
+	if (usage >= USAGE_1 && usage < USAGE_0)
+		return 1 + usage - USAGE_1;
+	switch (usage) {
+	case USAGE_0: return 0;
+	case USAGE_MINUS: return 10;
+	case USAGE_EQUALS: return 11;
+	}
+	return -1;
+}
+
+static int key_bits(void)
+{
+	int bits = 0;
+	if (host_key_down(USAGE_UP))
+		bits |= HAND_UP;
+	if (host_key_down(USAGE_RIGHT))
+		bits |= HAND_RIGHT;
+	if (host_key_down(USAGE_DOWN))
+		bits |= HAND_DOWN;
+	if (host_key_down(USAGE_LEFT))
+		bits |= HAND_LEFT;
+	if (host_key_down(USAGE_SPACE) || host_key_down(USAGE_LCTRL))
+		bits |= HAND_FIRE_L;
+	if (host_key_down(USAGE_LALT) || host_key_down(USAGE_LSHIFT))
+		bits |= HAND_FIRE_R;
+	return bits;
+}
+
+/* The keypad key held on the keyboard, or -1. */
+static int key_keypad(int numbers)
+{
+	int usage;
+	for (usage = USAGE_1; usage <= USAGE_KP_PERIOD; usage++)
+		if (keypad_key(usage, numbers) >= 0 && host_key_down(usage))
+			return keypad_key(usage, numbers);
+	return -1;
+}
 
 static void keyboard(void)
 {
-	int usage, pressed;
+	int usage, pressed, as_controller = bmadam_keyboard_is_controller();
 	while (host_key_event(&usage, &pressed)) {
 		/* The power key: Shut Down (the Pi 400 sends it for Fn+F10). */
 		if (usage == USAGE_POWER) {
 			if (pressed)
-				bmtrs80_request_power(1);
+				bmadam_request_power(1);
 			continue;
 		}
 		if (usage == KEY_MENU) {
@@ -96,99 +165,81 @@ static void keyboard(void)
 				menu_requested = TRUE;
 			continue;
 		}
-		if (usage == USAGE_F8 || usage == USAGE_F9 || usage == USAGE_PAUSE)
+		if (usage == KEY_SWITCH) {
+			if (pressed && !bmadam_colecovision() && !adam_game_mode()) {
+				bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
+				as_controller = bmadam_keyboard_is_controller();
+				osd_notify(as_controller ? "The keyboard is hand controller 1 (F11)"
+				                         : "The keyboard is the ADAM's (F11)");
+			}
 			continue;
-		if (usage < 0 || usage > 255)
-			continue;
-		if (pressed == held[usage] && !pressed)
-			continue;
-		held[usage] = (unsigned char) (pressed != 0);
-		bmtrs80_sdl_key(usage, pressed);
-	}
-}
-
-void bmtrs80_release_keys(void)
-{
-	int u;
-	for (u = 0; u < 256; u++)
-		if (held[u]) {
-			held[u] = 0;
-			bmtrs80_sdl_key(u, 0);
 		}
+		/* The numeric keypad is hand controller 1's keypad. */
+		if (keypad_key(usage, FALSE) >= 0)
+			continue;
+		if (!as_controller)
+			bmadam_key(usage, pressed);
+	}
+	if (!as_controller)
+		bmadam_key_repeat();
 }
 
-static void mouse(void)
-{
-	int dx, dy, buttons;
-	static int last_buttons;
-	if (!host_mouse_read(&dx, &dy, &buttons))
-		return;
-	if (dx != 0 || dy != 0 || buttons != last_buttons)
-		bmtrs80_sdl_mouse(dx, dy, buttons);
-	last_buttons = buttons;
-}
+/* ---- Gamepads and joysticks ------------------------------------------------- */
 
-/* SDL's hat bits, and the fire button. */
-enum { JS_UP = 1, JS_RIGHT = 2, JS_DOWN = 4, JS_LEFT = 8, JS_FIRE = 16 };
-
-/* Gamepad buttons that are keys: SDLTRS's ASCII codes. */
-static const struct {
-	int bit;
-	int key;
-} pad_keys[] = {
-	{HOST_PAD_X, ' '}, {HOST_PAD_Y, 0x0d}, {HOST_PAD_START, 0x0d},
-};
-
-static int joy_last;
 static int pad_last_menu[HOST_PADS];
-static int pad_last;
 
-static void joystick(void)
+static void controller(int n)
 {
-	int s = bmtrs80_joystick_source(), bits = 0, pad_state = 0;
-	unsigned k;
-	if (s == JOY_PAD1 || s == JOY_PAD2) {
-		int pad = s - JOY_PAD1;
+	int source = bmadam_joystick_source(n), bits = 0, keypad = -1;
+	if (source == JOY_PAD1 || source == JOY_PAD2) {
+		int pad = source - JOY_PAD1;
 		int state = host_pad_state(pad), ax = host_pad_axis(pad, 0), ay = host_pad_axis(pad, 1);
 		if (state < 0)
 			state = 0;
+		if (pad_last_menu[pad])
+			state &= ~(HOST_PAD_SELECT | HOST_PAD_START);
 		if ((state & HOST_PAD_LEFT) || (ax >= 0 && ax < STICK_LOW))
-			bits |= JS_LEFT;
+			bits |= HAND_LEFT;
 		else if ((state & HOST_PAD_RIGHT) || ax > STICK_HIGH)
-			bits |= JS_RIGHT;
+			bits |= HAND_RIGHT;
 		if ((state & HOST_PAD_UP) || (ay >= 0 && ay < STICK_LOW))
-			bits |= JS_UP;
+			bits |= HAND_UP;
 		else if ((state & HOST_PAD_DOWN) || ay > STICK_HIGH)
-			bits |= JS_DOWN;
-		if (state & (HOST_PAD_A | HOST_PAD_B))
-			bits |= JS_FIRE;
-		pad_state = state;
-	} else if (s == JOY_GPIO1 || s == JOY_GPIO2) {
-		int gpio = host_gpio_joystick(s - JOY_GPIO1);
-		if (gpio & HOST_JOY_LEFT)
-			bits |= JS_LEFT;
-		if (gpio & HOST_JOY_RIGHT)
-			bits |= JS_RIGHT;
+			bits |= HAND_DOWN;
+		if (state & HOST_PAD_A)
+			bits |= HAND_FIRE_L;
+		if (state & HOST_PAD_B)
+			bits |= HAND_FIRE_R;
+		if (state & (HOST_PAD_X | HOST_PAD_START))
+			keypad = 1;
+		else if (state & HOST_PAD_Y)
+			keypad = 2;
+		else if (state & HOST_PAD_L)
+			keypad = 10;
+		else if (state & HOST_PAD_R)
+			keypad = 11;
+	} else if (source == JOY_GPIO1 || source == JOY_GPIO2) {
+		int gpio = host_gpio_joystick(source - JOY_GPIO1);
 		if (gpio & HOST_JOY_UP)
-			bits |= JS_UP;
+			bits |= HAND_UP;
 		if (gpio & HOST_JOY_DOWN)
-			bits |= JS_DOWN;
+			bits |= HAND_DOWN;
+		if (gpio & HOST_JOY_LEFT)
+			bits |= HAND_LEFT;
+		if (gpio & HOST_JOY_RIGHT)
+			bits |= HAND_RIGHT;
 		if (gpio & HOST_JOY_FIRE)
-			bits |= JS_FIRE;
+			bits |= HAND_FIRE_L;
 	}
-	if ((bits & 15) != (joy_last & 15))
-		trs_joy_hat((unsigned char) (bits & 15));
-	if ((bits & JS_FIRE) && !(joy_last & JS_FIRE))
-		trs_joy_button_down();
-	else if (!(bits & JS_FIRE) && (joy_last & JS_FIRE))
-		trs_joy_button_up();
-	joy_last = bits;
-	for (k = 0; k < sizeof pad_keys / sizeof pad_keys[0]; k++) {
-		int down = (pad_state & pad_keys[k].bit) != 0;
-		if (down != ((pad_last & pad_keys[k].bit) != 0))
-			trs_xlate_keysym(down ? pad_keys[k].key : 0x10000 | pad_keys[k].key);
+	if (n == 0) {
+		int as_controller = bmadam_keyboard_is_controller();
+		int k = key_keypad(TRUE);
+		if (as_controller)
+			bits |= key_bits();
+		if (k >= 0)
+			keypad = k;
 	}
-	pad_last = pad_state;
+	adam_controller(n, bits, keypad);
 }
 
 static void pads(void)
@@ -204,14 +255,14 @@ static void pads(void)
 			menu_requested = TRUE;
 		pad_last_menu[pad] = menu;
 	}
-	joystick();
+	controller(0);
+	controller(1);
 }
 
-int bmtrs80_read_input(void)
+int bmadam_read_input(void)
 {
 	int r;
 	keyboard();
-	mouse();
 	pads();
 	r = menu_requested;
 	menu_requested = FALSE;
