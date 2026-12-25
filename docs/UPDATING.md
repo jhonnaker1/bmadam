@@ -12,7 +12,7 @@ else specific to BMAdam is in `src/port/`:
 | File | What it has to do with adamcore |
 |---|---|
 | `src/port/adamcore.mk` | The list of adamcore's source files to compile (its `adamcore-sources.cmake`, without `net_posix.c` and `net_win32.c`) |
-| `src/port/adamcore_net.c` | Its `src/net.h` functions, which do nothing (BMAdam has no FujiNet link) |
+| `src/port/adamcore_net.c` | Its `src/net.h` functions, on the Pi's network (FujiNet-PC connects through them) |
 | `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device and controller calls; reads its `palette_rgb` and VDP for the colours and the tests |
 | `src/patches/adamcore_block_devices_patch.diff` | `adamcore_set_block_ops()`: AdamNet's devices 4 to 8 served by the host (`src/adamnet.c`) |
 
@@ -45,7 +45,9 @@ same revision BMC64 uses. `make_all.sh` resets Circle and circle-newlib
 (Circle's C library) and applies the patches in `src/patches/` to them
 before building: `circle_*.diff` to Circle (multi-core and the USB FIQ,
 `BUG_ON` off for VCHIQ on core 1, Logitech Bolt keyboards, the TCP receive
-window for the web UI's uploads, FatFs's fast seek) and `newlib_*.diff` to
+window for the web UI's uploads and the resend time for FujiNet, FatFs's
+fast seek and exFAT, a cache for the card, the Pi 5's newer Ethernet chip,
+and fixes to the timer, HDMI sound refills and USB) and `newlib_*.diff` to
 circle-newlib (fast seek in big files, 64-bit file positions). Each is
 described in `src/patches/README.md`.
 

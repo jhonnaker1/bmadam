@@ -7,6 +7,7 @@
 | [INSTALLATION.md](INSTALLATION.md) | What you need, preparing the SD card, first start |
 | [USER_GUIDE.md](USER_GUIDE.md) | The ROMs, ADAM or ColecoVision, disks, data packs and cartridges, the menu, the keyboard, the hand controllers, the display, networking and the web UI, all `cmdline.txt` options, logging, troubleshooting |
 | [ROMS.txt](ROMS.txt) | The ADAM's ROMs: which files, from MAME or elsewhere (`roms/README.txt` on the card) |
+| [UPDATER.md](UPDATER.md) | Updating BMAdam from a release zip |
 | [PI4.md](PI4.md) | The Raspberry Pi 4 B and Pi 400 |
 | [PI5.md](PI5.md) | The Raspberry Pi 5, Pi 500 and Pi 500+ |
 | [SDCARD_README.txt](SDCARD_README.txt) | The README on the SD card |

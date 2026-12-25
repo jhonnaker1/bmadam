@@ -65,7 +65,13 @@ int net_listen(const char *addr, int port)
 
 int net_accept(int listen_fd)
 {
-	return listen_fd == LISTENER ? host_tcp_accept() : -1;
+	int fd = listen_fd == LISTENER ? host_tcp_accept() : -1;
+	/* adamcore asks again, or gives up, long before the 1 s Circle takes to
+	   send a packet lost on Wi-Fi again. 300 ms is above the 200 to 250 ms
+	   other systems hold back their acknowledgements (from BMCoco). */
+	if (fd >= 0)
+		host_tcp_set_min_resend(fd, 300);
+	return fd;
 }
 
 int net_read(int fd, void *buf, int n)

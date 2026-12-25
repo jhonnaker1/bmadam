@@ -23,8 +23,13 @@
  *   <frame> shot <file.ppm>        save the visible screen
  *   <frame> text                   print the screen's text (the VDP's names)
  *   <frame> audio                  print audio statistics
- *   <frame> webui <reboot|coldstart>  a request from the web UI
+ *   <frame> webui <reboot|coldstart|capture>  a request from the web UI
+ *   <frame> capture-result [timeout]  what the web UI gets for its capture
  *   <frame> run <path>             the web UI starts a file
+ *   <frame> media <1-6> [path]     the web UI puts a disk (1-4), data pack (5)
+ *                                  or cartridge (6) in, or takes it out
+ *   <frame> media-result [timeout] what the web UI gets for that
+ *   <frame> slots                  what the web UI shows in them
  *   <frame> quit                   end the test
  *
  * BMADAM_SIM_CONNECT_FRAMES=N makes background work (the modem's
@@ -102,6 +107,9 @@ int __real_mkdir(const char *path, mode_t mode) { return mkdir(path, mode); }
 /* From src/port/platform.c, called by the web UI on the Pi. */
 void bmadam_request_power(int power_off);
 void bmadam_request_coldstart(void);
+#include "../../src/port/screen_capture.h"
+#include "../../src/port/web_media.h"
+#include "../../src/port/profiles.h"
 void emu_autostart_interrupt(const char *path);
 void adam_screen_text(char *out, unsigned size);
 
@@ -125,7 +133,7 @@ static const char *option(const char *name)
 
 /* Settings changed by the menu, which win over BMADAM_CMDLINE, as
    bmadam.cfg does on the Pi. Saved to ./bmadam.cfg. */
-static char set_name[48][24], set_value[48][72];
+static char set_name[48][24], set_value[48][256];
 static int n_set;
 
 int host_option_set(const char *name, const char *value)
@@ -665,6 +673,43 @@ static void run_script(void)
 			usb_stick[stick - 1] = in ? ++usb_sticks : 0;
 		} else if (strcmp(cmd, "run") == 0) {
 			emu_autostart_interrupt(line + n + 1);
+		} else if (strcmp(cmd, "media") == 0) {
+			const char *arg = line + n + strspn(line + n, " ");
+			fprintf(stderr, "[sim] media request: %s\n",
+			        bmadam_request_media(*arg - '1', arg[1] == ' ' ? arg + 2 : "")
+			        ? "queued" : "busy");
+		} else if (strcmp(cmd, "media-result") == 0) {
+			static const char *const text[] = {
+				"pending", "done", "wrong kind", "unreadable", "no drive",
+				"updating", "timed out"
+			};
+			fprintf(stderr, "[sim] media result: %s\n",
+			        text[bmadam_media_request_result(strstr(line + n, "timeout") != NULL)]);
+		} else if (strcmp(cmd, "profile") == 0) {
+			/* As the web UI's /api/profiles: a job and what it's for,
+			   "rename ID|NAME". */
+			static const char *const jobs[] = {"list", "switch", "create", "rename", "delete"};
+			char job[16] = "", a[80] = "", b[80] = "";
+			unsigned j;
+			sscanf(line + n, " %15s %79[^|]|%79[^\n]", job, a, b);
+			for (j = 0; j < 5; j++)
+				if (strcmp(job, jobs[j]) == 0)
+					fprintf(stderr, "[sim] profile request: %s\n",
+					        bmadam_profile_request(j, a, b) ? "queued" : "busy");
+		} else if (strcmp(cmd, "profile-result") == 0) {
+			const char *text = "";
+			int status = bmadam_profile_result(&text, strstr(line + n, "timeout") != NULL);
+			fprintf(stderr, "[sim] frame %ld profile result: %d %s\n", frame, status, text);
+			if (status != 0)
+				bmadam_profile_release();
+		} else if (strcmp(cmd, "slots") == 0) {
+			char path[BMADAM_MEDIA_PATH_MAX];
+			int d;
+			for (d = 0; d < BMADAM_MEDIA_SLOTS; d++) {
+				int on = bmadam_media_status(d, path);
+				fprintf(stderr, "[sim] frame %ld slot %d: %s%s\n", frame, d + 1,
+				        path[0] ? path : "empty", on ? "" : " (off)");
+			}
 		} else if (strcmp(cmd, "shot") == 0) {
 			screenshot(line + n + 1);
 		} else if (strcmp(cmd, "text") == 0) {
@@ -676,6 +721,17 @@ static void run_script(void)
 				bmadam_request_power(0);
 			else if (strstr(line + n, "coldstart"))
 				bmadam_request_coldstart();
+			else if (strstr(line + n, "capture"))
+				fprintf(stderr, "[sim] screen capture request: %s\n",
+				        bmadam_request_screen_capture() ? "queued" : "busy");
+		} else if (strcmp(cmd, "capture-result") == 0) {
+			char name[BMADAM_CAPTURE_FILENAME_MAX];
+			enum bmadam_capture_result r =
+				bmadam_screen_capture_result(name, strstr(line + n, "timeout") != NULL);
+			fprintf(stderr, "[sim] screen capture result: %s\n",
+			        r == BMADAM_CAPTURE_SAVED ? name
+			        : r == BMADAM_CAPTURE_FAILED ? "failed"
+			        : r == BMADAM_CAPTURE_TIMED_OUT ? "timed out" : "pending");
 		} else if (strcmp(cmd, "audio") == 0) {
 			fprintf(stderr, "[sim] frame %ld: audio written %ld frames in %ld writes, "
 			        "queue before write min %.0f, after write max %.0f, underruns %ld, "
@@ -852,6 +908,17 @@ void host_tcp_close(int connection)
 		close(connection);
 }
 
+void host_tcp_set_min_resend(int connection, unsigned ms)
+{
+	(void) connection;
+	(void) ms;
+}
+
+void host_tcp_close_all(void)
+{
+	/* The process ends, and the PC closes them. */
+}
+
 /* Listening: a non-blocking socket on the PC's own loopback address (no
    firewall question on a Mac), accepted from in host_tcp_accept(). From
    BMApple2. */
@@ -964,6 +1031,34 @@ void host_network_status(char *text, unsigned size)
 		snprintf(text, size, "Off");
 }
 
+/* The network clock, from BMA800XL's simulator: with BMADAM_IP, the first
+   sync has failed, and one asked for works after a second. */
+static double clock_requested = -1, clock_set = -1;
+
+enum host_clock_state host_clock_status(int *minute, unsigned *retry)
+{
+	double t = host_time();
+	*minute = -1;
+	*retry = 0;
+	if (getenv("BMADAM_IP") == NULL)
+		return HOST_CLOCK_OFF;
+	if (clock_requested >= 0 && t >= clock_requested + 1 && clock_set < 0)
+		clock_set = clock_requested + 1;
+	if (clock_set >= 0)
+		*minute = (21 * 60 + 42 + (unsigned) (t - clock_set) / 60) % 1440;
+	if (clock_requested < 0)
+		*retry = 300;
+	else if (t < clock_requested + 1)
+		return HOST_CLOCK_SYNCING;
+	return HOST_CLOCK_IDLE;
+}
+
+void host_clock_sync(void)
+{
+	clock_requested = host_time();
+	fprintf(stderr, "[sim] clock sync asked for\n");
+}
+
 /* BMADAM_WIFI=1 pretends Wi-Fi is running, with a few networks around. */
 int host_wifi_scan(struct host_wifi_ap *aps, int max)
 {
@@ -1048,6 +1143,8 @@ const uint16_t *sim_screen(int *w, int *h, int *pitch)
 	return fb ? fb + view_y * fb_pitch + view_x : NULL;
 }
 
+extern void update_boot_check(void);   /* src/update/update.h */
+
 int main(void)
 {
 	const char *r = getenv("BMADAM_LIVE");
@@ -1065,6 +1162,7 @@ int main(void)
 	r = getenv("BMADAM_REFRESH_LATER");
 	if (r)
 		refresh_later = atof(r);
+	update_boot_check();
 	bmadam_main();
 	return 0;
 }

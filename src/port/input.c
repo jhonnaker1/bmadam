@@ -21,6 +21,8 @@
  * 1's keypad keys as well (the ADAM's Super Games ask for them), and the
  * numeric keypad is always its keypad (* and - '*', / and + '#').
  *
+ * Shift+F12 takes a screen capture (screen_capture.c).
+ *
  * F12, the power key, a gamepad's Home button or Select and Start together
  * aren't the machine's: they ask for the menu (or to switch off), which
  * the main loop (platform.c) opens between frames.
@@ -36,6 +38,8 @@
 #include "adam_machine.h"
 #include "bmadam.h"
 #include "osd.h"
+#include "profiles.h"
+#include "screen_capture.h"
 
 /* Past a quarter of the range a stick counts as a direction. */
 #define STICK_LOW  (32768 - 8192)
@@ -61,7 +65,7 @@ int bmadam_joystick_source(int n)
 	if (n < 0 || n > 1)
 		return JOY_NONE;
 	if (sources[n] < 0) {
-		const char *value = host_option(n ? "joy2" : "joy1", n ? "pad2" : "pad1");
+		const char *value = bmadam_option(n ? "joy2" : "joy1", n ? "pad2" : "pad1");
 		int s;
 		sources[n] = n ? JOY_PAD2 : JOY_PAD1;
 		for (s = 0; s < JOY_SOURCES; s++)
@@ -93,6 +97,16 @@ void bmadam_set_keyboard_controller(int on)
 	keyboard_controller = on != 0;
 	bmadam_save_setting("keyboard_controller", on ? "1" : "0");
 	bmadam_release_keys();
+}
+
+void bmadam_reload_joysticks(void)
+{
+	int n;
+	sources[0] = sources[1] = keyboard_controller = -1;
+	for (n = 0; n < 2; n++) {
+		bmadam_joystick_source(n);
+		adam_controller(n, 0, -1);
+	}
 }
 
 static int menu_requested;
@@ -161,7 +175,10 @@ static void keyboard(void)
 			continue;
 		}
 		if (usage == KEY_MENU) {
-			if (pressed)
+			/* Shift+F12: a screen capture. */
+			if (pressed && (host_key_down(USAGE_LSHIFT) || host_key_down(USAGE_RSHIFT)))
+				bmadam_capture_key();
+			else if (pressed)
 				menu_requested = TRUE;
 			continue;
 		}

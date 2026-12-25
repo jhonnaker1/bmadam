@@ -38,10 +38,10 @@ extern "C" const char *bmadam_machine_text(void);
 namespace {
 
 // What the ADAM can start (emu_autostart_interrupt() in
-// src/port/platform.c): disk images, which go in drive :0 and start it
-// afresh, programs (.cmd), which are run, cassettes, and saved states.
+// src/port/platform.c): cartridges, and disk images and data packs, which
+// go in disk drive 1 or the data drive for the ADAM to start from.
 const char *const kRunTypes[] = {
-    "dsk", "dmk", "jv1", "jv3", "cmd", "cas", "cpt", "wav", "t8s", 0,
+    "col", "rom", "bin", "dsk", "ddp", 0,
 };
 
 const WebUiMachine kMachine = {

@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.2.0 – 2026-12-25
+
+- Profiles: more than one ADAM or ColecoVision on the card, each with its
+  own cartridge, disks, data pack, hand controllers and colours. Made,
+  switched, renamed and deleted in the menu (Profiles) and on the web UI's
+  new Profiles page. Switching starts the machine again; the Pi doesn't
+  reboot (from BMTI994A and BMTRS80, after BMA800XL and BMC64)
+- An updater: BMAdam installs a release zip itself, from the web UI's
+  Update page or copied to the card as `bmadam-update.zip`. It keeps the
+  files you changed, backs up what it replaces and survives a power cut
+  (docs/UPDATER.md; from BMC64 and BMA800XL, through BMTRS80)
+- The web UI changes disks, data packs and cartridges: Insert in Drive 1
+  to 4 or the Data Drive in the Files page's Actions, and the Dashboard
+  shows what is in the drives and the cartridge slot, with Eject. Until
+  now it could only start one. A disk in another drive is moved (from
+  BMAtariST; the data drive and cartridges are new)
+- Screen captures: Shift+F12, or Take Screen Capture in the web UI, saves
+  the ADAM's picture as a PNG in the card's screencaptures folder. The web
+  UI's new Screen Captures page lists them or shows them as a gallery, to
+  view, download and delete (from BMA800XL 2.0, through BMAtariST)
+- Disks, data packs and cartridges with long names are remembered:
+  a path of more than 71 characters, as many of TOSEC's are, was in the
+  drive until the Pi was switched off, and then forgotten
+- FujiNet: data lost on the way (Wi-Fi) is sent again after 0.3 s, not 1 s,
+  and a reboot or shut down closes the connection, so FujiNet-PC knows at
+  once (both from BMCoco)
+- The menu's Network page shows the network clock's time, or that it isn't
+  set, and Sync Time Now asks at once (from BMA800XL 2.0)
+- Changing a Wi-Fi setting in the menu keeps a Wi-Fi key of 64 hex digits
+  (it was cut to 63 and put in quotes, which broke Wi-Fi) and a password
+  with a " in it
+- USB sticks can be exFAT, as those over 32 GB are sold (from BMDOS). The
+  SD card is still FAT32
+- Folders with many files should open faster in the menu's file browser:
+  what was read from the card or a USB stick is kept, up to 4 MB (from
+  BMAmiga, through BMTRS80)
+- Data packs are read and written a block (1 KB) at a time, not in two
+  halves, each a wait for the card; cartridges are read in one piece (from
+  BMAmiga)
+- Pi 5: Ethernet on boards of revision 1.7 and later, which have another
+  network chip (from Circle's develop branch)
+- Pi 4 and 5: a frame that is late for the display is shown without waiting
+  for the next refresh too. Three picture buffers instead of two, and three
+  display lists (from BMAtariST)
+- The picture keeps its shape on a display narrower than it, such as a 5:4
+  monitor (1280x1024): it was squashed to the display's width. On the Pi 3
+  and older a smaller Screen Size now narrows the picture as well as
+  shortening it
+- The CRT effect's scanlines no longer vanish on displays of more than 1080
+  lines, or curved and smooth without the GPU (from BMMacintosh)
+- Requests to the firmware from two cores can't mix up their answers, such
+  as the Pi 5's fan reading a wrong temperature (from BMDOS, and in Circle
+  since)
+- From Circle's develop branch: Circle's timer can't lose a tick and stop
+  for up to 72 minutes; keyboards and gamepads behind a USB hub can't
+  freeze USB (Pi Zero, 2 and 3); a late refill can't overwrite the HDMI
+  sound being played; unplugging a USB device can't stop the Pi 4 and 5;
+  and a USB device BMAdam has no use for keeps its address
+- The web UI's green and red buttons have their colours again
+
+Tested on a Raspberry Pi 5 8GB, in a short run: Buck Rogers from a data
+pack, 1942 (a MegaCart) as a cartridge, a screen capture, making a profile
+and Wi-Fi. Only in the PC tests so far: saving to a disk or a data pack
+with this version, starting with another profile, the updater, and FujiNet.
+Not tried: Ethernet on a Pi 5 of revision 1.7, exFAT USB sticks, and the Pi
+Zero, 2, 3 and 4 kernels, which build.
+
 ## 0.1.0 – 2026-11-29
 
 The first BMAdam: adamcore on the Pi, from BMTRS80 0.1.0 and BMTI994A's

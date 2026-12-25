@@ -17,6 +17,10 @@ of seconds and can be switched off at any time.
 | `disks/`         | Disk images (`.dsk`)                                        |
 | `datapacks/`     | Data packs (`.ddp`)                                         |
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
+| `screencaptures/` | Screen captures (made with the first one)                  |
+| `profiles/`      | Profiles (made with the first one)                          |
+| `bmadam-manifest.txt` | What each release's files are, for the updater (see [UPDATER.md](UPDATER.md)) |
+| `backup/`        | What the updater replaced                                   |
 | `firmware/`      | Wi-Fi firmware                                              |
 | `licenses/`      | The licences of the software in BMAdam                      |
 
@@ -82,8 +86,8 @@ switches the machine off and on.
 
 ## USB sticks
 
-Disks, data packs and cartridges can also be on USB sticks (FAT32 or
-FAT16, up to three). While one is plugged in, the card's top folder in the
+Disks, data packs and cartridges can also be on USB sticks (exFAT, FAT32
+or FAT16, up to three; the SD card itself has to be FAT32). While one is plugged in, the card's top folder in the
 menu's file browser has a folder for it: **USB:** for the first stick
 plugged in, then **USB2:** and **USB3:**. Go into it to choose a file on
 the stick; **..** at its top goes back to the card. A stick plugged in
@@ -93,6 +97,32 @@ opened again.
 A cartridge is read into memory when it goes in, so it stays in the slot
 when the stick is pulled out. Pulling a stick out takes the disks and data
 packs on it out of their drives.
+
+## Profiles
+
+A profile is a machine of its own: ADAM or ColecoVision, the Super Game
+Module, the cartridge, the disks and data pack, the hand controllers and
+the colours. One can be an ADAM with your SmartBASIC disks and another a
+ColecoVision with a game in it. Video, sound, network (and FujiNet) and the
+rest are the same in all.
+
+Without any there is just Main, the machine the settings in `bmadam.cfg`
+are for. *Profiles* in the menu has:
+
+- **Switch to**: the machine starts again as another profile, and is that
+  one at the next power-on too. The Pi doesn't reboot. What is in the
+  machine's memory is lost; what it wrote to its disks is kept
+- **New from the Settings Now**: a new profile with the settings, cartridge
+  and media as they are, which the machine goes on running as. What you
+  change from then on is the new profile's
+- **Rename This Profile** and **Delete a Profile**: Main and the running one
+  can't be deleted. Cartridges, disk images and data packs are never copied
+  or deleted: a profile only knows where they are
+
+The web UI's Profiles page does the same, and shows each one's machine,
+cartridge and media. On the card a profile is a folder in `profiles`, with
+its settings in a `bmadam.cfg` of its own, and `profiles/active.txt` says
+which one starts. If that one can't be read, Main starts and says so.
 
 ## The menu
 
@@ -107,10 +137,11 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
 | Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the keyboard as hand controller 1 |
+| Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, HDMI or the headphone jack |
-| Network       | Ethernet or Wi-Fi, the web UI |
+| Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet |
 | About         | Versions, the machine, the display, how fast the emulation runs |
 
 The menu's last line shows how fast the emulation runs, as a percentage of
@@ -145,6 +176,14 @@ table in Coleco's ADAM Technical Reference Manual):
 | F12                  | BMAdam's menu                            |
 
 Keys repeat while held, the ones the ADAM's do.
+
+**Shift+F12** saves a screen capture: the ADAM's picture with its border, as
+a PNG in the card's `screencaptures` folder, without the display's scaling
+and filters. The files are numbered and have the name of the cartridge
+running, or else of the disk in drive 1 or the data pack, as in
+`000001-buck-rogers.png` (`adam` or `colecovision` without any), and are
+never overwritten. A message shows the file's name. The web UI can take them
+too, and shows them (see Networking and the web UI).
 
 ## Hand controllers
 
@@ -205,7 +244,9 @@ The ADAM's picture is 256x192 pixels with a border, shown doubled and
 filling a 4:3 screen as on a TV. `config.txt` sets the display to 720p at
 60 Hz; on a Pi 4 or 5 BMAdam sets it to the ADAM's 59.92 Hz itself (see
 [PI4.md](PI4.md)), and each frame is shown on its own display refresh, so
-scrolling is smooth. Elsewhere a timer keeps the pace.
+scrolling is smooth. Elsewhere a timer keeps the pace. On a display
+narrower than 4:3, such as a 5:4 monitor, the picture is as wide as the
+display, with bars above and below.
 
 *Video*, *Colours* chooses the TMS9928A's colours: as its data sheet has
 them, black and white, stronger ones, or a green monitor's. *Show Disk
@@ -279,13 +320,25 @@ The web UI has:
   the machine (as switching it off and on), **Reboot** BMAdam, **Shut
   Down** (the Pi halts; switch it off, then on again to restart; a Pi 400
   switches itself off, and its power key starts it again), and **Disable
-  Web UI** until the next reboot.
+  Web UI** until the next reboot. *Drives and Cartridge* shows what is in
+  the disk drives, the data drive and the cartridge slot, with a button to
+  eject each (ejecting the cartridge switches the machine off and on).
+- **Profiles**: switch the machine to another profile, make a new one,
+  rename and delete them (see [Profiles](#profiles)).
+- **Screen Captures**: the pictures Shift+F12 and the Dashboard's **Take
+  Screen Capture** saved, as a list or a gallery: view, download or delete
+  them.
+- **Update**: installs a BMAdam release zip that you downloaded (see
+  [UPDATER.md](UPDATER.md)).
 - **Files**: browse the SD card and USB sticks (a button for each drive
   while a stick is plugged in; reload the page after plugging one in);
   upload (or drag and drop) files into a folder, download, rename, delete,
   and create folders. Clicking a disk image or data pack **starts it**: it
   goes in disk drive 1 (or the data drive) and the ADAM starts from it; a
-  cartridge goes in the slot and starts.
+  cartridge goes in the slot and starts. **Insert in Drive 1** to **Drive
+  4** in a disk image's *Actions* menu, or **Insert in Data Drive** in a
+  data pack's, puts it in while the ADAM goes on running (a disk in another
+  drive is moved).
   `cmdline.txt`, `config.txt`, `bmadam.cfg` and
   `wpa_supplicant.conf` can be **edited** in the browser; changes take
   effect after a reboot, and the previous version is kept as `.bak`.
@@ -303,7 +356,10 @@ The web UI is open to anyone on your network. To protect it with a PIN, set
 
 The network also sets the Pi's clock, so files saved on the card get the
 right date and time. Set `timezone` to your offset from UTC in minutes, for
-example `timezone=600` for UTC+10.
+example `timezone=600` for UTC+10. The menu's *Network* shows the time next
+to *Sync Time Now*, or *Not set* until the network has given it. BMAdam
+asks every 15 minutes, or 5 minutes after it got no answer; *Sync Time Now*
+asks at once.
 
 ## Options
 

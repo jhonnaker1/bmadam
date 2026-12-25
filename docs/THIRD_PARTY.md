@@ -16,13 +16,17 @@ BMAdam's FujiNet link is adamcore's own (its `boip.c`), on the host's TCP connec
 
 Coleco's ROMs (the ColecoVision's OS 7, the ADAM's EOS and SmartWriter) are not included: the user supplies them (see [ROMS.txt](ROMS.txt)). BMAdam reads them under the names ADAM emulators use or the chips' names in [MAME](https://www.mamedev.org/)'s `adam` and `coleco` sets; no MAME code is used.
 
+## zlib
+
+BMAdam uses [zlib](https://zlib.net) 1.3.1 by Jean-loup Gailly and Mark Adler, unmodified, for the release zips its updater reads, under the zlib licence. The `third_party/zlib` submodule is [its repository](https://github.com/madler/zlib) at that release; its notice is in [`sdcard/licenses/zlib.txt`](../sdcard/licenses/zlib.txt).
+
 ## BMTRS80
 
 BMAdam is based on [BMTRS80](https://github.com/jhonnaker1/bmtrs80), the bare metal TRS-80 emulator for the Raspberry Pi, under the GNU General Public License version 3: its repository, with its kernel, display, sound, network, web UI and test harness code.
 
 ## BMTI994A
 
-BMTRS80 is based on [BMTI994A](https://github.com/jhonnaker1/bmti994a), the bare metal TI-99/4A emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI and test harness code is used here, and BMAdam's front end (`src/port/`: its frame loop, screen, sound, menu and on-screen display, with BMTI994A's menu font) is BMTI994A's, made for adamcore.
+BMTRS80 is based on [BMTI994A](https://github.com/jhonnaker1/bmti994a), the bare metal TI-99/4A emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network, web UI and test harness code is used here, and BMAdam's front end (`src/port/`: its frame loop, screen, sound, menu and on-screen display, with BMTI994A's menu font) is BMTI994A's, made for adamcore. The profiles, the updater, the screen captures and the web UI's disk drives are from BMTI994A 0.3.0; the updater is BMTRS80's, from BMA800XL and, through BMAmiga, from BMC64, by aminch.
 
 ## BMAtariST
 
@@ -38,7 +42,7 @@ BMApple2 is based on [BMCoco](https://github.com/jhonnaker1/bmcoco), the bare me
 
 ## BMA800XL
 
-BMCoco is a fork of [BMA800XL](https://github.com/aminch/bma800xl), the bare metal Atari 800XL emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network and web UI code is used here, including its Raspberry Pi 4 and Pi 5 display, sound and GPU drivers, merged up to BMA800XL 1.4.7 (through BMAtariST).
+BMCoco is a fork of [BMA800XL](https://github.com/aminch/bma800xl), the bare metal Atari 800XL emulator for the Raspberry Pi, under the GNU General Public License version 3. Its kernel, display, sound, network and web UI code is used here, including its Raspberry Pi 4 and Pi 5 display, sound and GPU drivers, merged up to BMA800XL 1.4.7 (through BMAtariST). The screen captures' names, requests and web page, and the clock in the Network menu, are from BMA800XL 2.0; the web UI's drives follow its Media card. The profiles follow its own, which are from BMC64's by aminch.
 
 ## circle-stdlib
 

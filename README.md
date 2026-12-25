@@ -39,16 +39,20 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - ColecoVision cartridges (`.col`, `.rom`, `.bin`), including the big
   bank switched (MegaCart) homebrew games up to 1 MB
 - Disks, data packs and cartridges on the SD card or on up to three USB
-  sticks
+  sticks (exFAT or FAT)
 - USB keyboards as the ADAM's keyboard (F1 to F6 its Smart Keys); USB
   gamepads or joysticks wired to the GPIO header as the hand controllers,
   with the keypad on the gamepad's buttons or the numeric keypad; or the
   keyboard as hand controller 1 (F11)
+- Profiles: more than one ADAM or ColecoVision on the card, each with its
+  own cartridge, disks and controllers, switched without a reboot
+- Screen captures (Shift+F12), saved on the card
+- Updates itself from a release zip, keeping your files
 - No shutdown needed: just switch it off
 - A menu (F12): cartridge, disks and data pack, the reset switches, ADAM
   or ColecoVision, the hand controllers, video, sound and network
 - Optional Ethernet or Wi-Fi with BMC64's web UI: manage the SD card from a
-  browser and start disks, data packs and cartridges
+  browser, start and change disks, data packs and cartridges
 - [FujiNet](https://fujinet.online/): FujiNet-PC on another computer
   connects over the network and its devices join the ADAM's (its CONFIG
   program, disks from its SD folder or TNFS servers, network devices)
@@ -101,6 +105,7 @@ the CRT effect and smooth scaling are drawn by the 3D GPU. See
 | Key                  | On the ADAM                                       |
 |----------------------|---------------------------------------------------|
 | F12                  | BMAdam's menu                                     |
+| Shift+F12            | Save a screen capture on the card                 |
 | F11                  | The keyboard is the ADAM's or hand controller 1   |
 | F1 to F6             | The Smart Keys I to VI                            |
 | F7, F8, F9, F10      | WILD CARD, UNDO, MOVE/COPY, STORE/GET             |

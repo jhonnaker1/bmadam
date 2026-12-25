@@ -64,6 +64,28 @@ export const reboot = () => post("/api/reboot", { headers: WEB_HEADER });
 export const shutdown = () => post("/api/shutdown", { headers: WEB_HEADER });
 export const hardReset = () => post("/api/reset");
 export const disableWebUi = () => post("/api/webui/disable");
+export async function takeScreenCapture() {
+  const r = await check(await fetch("/api/screen-capture", {
+    method: "POST", headers: WEB_HEADER,
+  }));
+  return r.text();
+}
+
+// ---- profiles ----
+
+// {running, message, profiles: [{id, name, machine, media}]}
+export const getProfiles = () => getJson("/api/profiles");
+
+const profilePost = (what, args) => post(
+  "/api/profiles/" + what + "?" +
+    Object.entries(args).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"),
+  { headers: WEB_HEADER });
+
+// The machine starts again as the profile.
+export const switchProfile = (id) => profilePost("switch", { id });
+export const createProfile = (name) => profilePost("create", { name });
+export const renameProfile = (id, name) => profilePost("rename", { id, name });
+export const deleteProfile = (id) => profilePost("delete", { id });
 
 // ---- files ----
 
@@ -88,6 +110,20 @@ export const deleteFile = (vol, path, { recursive = false } = {}) =>
 
 export const autostart = (vol, path) =>
   post("/api/fs/autostart?" + fsQuery(vol, path));
+
+// What is in the drives and the cartridge slot: [{slot, connected, vol, path}].
+export const getMedia = async () => (await getJson("/api/media")).media || [];
+
+// Slots "1" to "4" are the disk drives, "5" the data drive, "6" the cartridge's.
+export const slotName = (slot) =>
+  slot === "6" ? "Cartridge" : slot === "5" ? "Data Drive" : "Drive " + slot;
+
+// Put something in a slot, or take it out, without a reboot.
+export const insertMedia = (slot, vol, path) =>
+  post("/api/media/insert?slot=" + slot + "&" + fsQuery(vol, path),
+       { headers: WEB_HEADER });
+export const ejectMedia = (slot) =>
+  post("/api/media/eject?slot=" + slot, { headers: WEB_HEADER });
 
 // Replace an editable config file with `text`.
 export const saveFile = (vol, path, text) =>

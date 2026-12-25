@@ -36,7 +36,8 @@
 // POST /api/shutdown, POST /api/reset, GET /api/volumes, GET /api/fs/list, GET /api/fs/download,
 // POST /api/fs/upload, POST /api/fs/save, POST /api/fs/delete,
 // POST /api/fs/mkdir, POST /api/fs/rename, POST /api/fs/autostart,
-// POST /api/webui/disable.
+// POST /api/webui/disable, GET /api/media, POST /api/media/insert,
+// POST /api/media/eject, POST /api/screen-capture.
 //
 // When a PIN is configured, every request must carry HTTP Basic Auth
 // (Authorization: Basic base64(<user>:<pin>)); the username is ignored.
@@ -50,6 +51,7 @@
 #include "webui_fs.h"
 #include "webui_http.h"
 #include "webui_machine.h"
+#include "../port/screen_capture.h"
 
 #include <circle/bcmpropertytags.h>
 #include <circle/logger.h>
@@ -543,6 +545,25 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
     return FALSE;
   }
 
+  if (is_get && strcmp(target, "/api/media") == 0) {
+    WebUiMedia(socket);
+    return FALSE;
+  }
+
+  if (is_get && strcmp(target, "/api/profiles") == 0) {
+    WebUiProfiles(socket);
+    return FALSE;
+  }
+
+  if (is_post && strncmp(target, "/api/profiles/", 14) == 0) {
+    if (!HasHeader(request, "x-bmadam-web:")) {
+      SendText(socket, 403, "Forbidden", "missing X-BMAdam-Web header\n");
+      return FALSE;
+    }
+    WebUiProfileChange(socket, target + 14, query);
+    return FALSE;
+  }
+
   if (is_get && strcmp(target, "/api/volumes") == 0) {
     WebUiFsVolumes(socket);
     return FALSE;
@@ -609,6 +630,20 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
     return FALSE;
   }
 
+  if (is_post && (strcmp(target, "/api/media/insert") == 0 ||
+                  strcmp(target, "/api/media/eject") == 0)) {
+    if (!HasHeader(request, "x-bmadam-web:")) {
+      SendText(socket, 403, "Forbidden", "missing X-BMAdam-Web header\n");
+      return FALSE;
+    }
+    if (strcmp(target, "/api/media/insert") == 0) {
+      WebUiMediaInsert(socket, query);
+    } else {
+      WebUiMediaEject(socket, query);
+    }
+    return FALSE;
+  }
+
   if (is_post && strcmp(target, "/api/webui/disable") == 0) {
     const char *ok = "{\"ok\":true}";
     SendResponse(socket, 200, "OK", "application/json", ok,
@@ -648,6 +683,36 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
                  (unsigned) strlen(ok));
     CLogger::Get()->Write(WEBUI_LOG, LogNotice,
                           "Hard reset requested via web UI");
+    return FALSE;
+  }
+
+  if (is_post && strcmp(target, "/api/screen-capture") == 0) {
+    if (!HasHeader(request, "x-bmadam-web:")) {
+      SendText(socket, 403, "Forbidden", "missing X-BMAdam-Web header\n");
+      return FALSE;
+    }
+    if (!bmadam_request_screen_capture()) {
+      SendText(socket, 409, "Conflict", "a screen capture is already in progress\n");
+      return FALSE;
+    }
+    char name[BMADAM_CAPTURE_FILENAME_MAX];
+    const u64 start = CTimer::GetClockTicks64();
+    bmadam_capture_result result;
+    do {
+      bool timeout = CTimer::GetClockTicks64() - start >= 5 * CLOCKHZ;
+      result = bmadam_screen_capture_result(name, timeout);
+      if (result == BMADAM_CAPTURE_PENDING)
+        CScheduler::Get()->MsSleep(20);
+    } while (result == BMADAM_CAPTURE_PENDING);
+    if (result == BMADAM_CAPTURE_SAVED) {
+      SendText(socket, 200, "OK", name);
+    } else if (result == BMADAM_CAPTURE_TIMED_OUT) {
+      SendText(socket, 504, "Gateway Timeout",
+               "screen capture timed out; check the Screen Captures list\n");
+    } else {
+      SendText(socket, 500, "Internal Server Error",
+               "could not save the screen capture; see the emulator log\n");
+    }
     return FALSE;
   }
 

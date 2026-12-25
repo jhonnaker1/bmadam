@@ -18,11 +18,13 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../host.h"
 #include "adam_machine.h"
 #include "bmadam.h"
+#include "profiles.h"
 
 #define CORE_BORDER_Y 10
 #define BORDER_X 14
@@ -30,6 +32,8 @@
 #define ACTIVE_H (ADAM_PICTURE_H - 2 * CORE_BORDER_Y)
 #define PICTURE_W (ADAM_PICTURE_W + 2 * BORDER_X)
 #define PICTURE_H (ACTIVE_H + 2 * BORDER_Y)
+_Static_assert(PICTURE_W == BMADAM_PICTURE_W && PICTURE_H == BMADAM_PICTURE_H,
+               "the picture's size in bmadam.h");
 #define SCALE 2
 
 static const char *const palette_names[BMADAM_PALETTES] = {
@@ -41,12 +45,12 @@ static int fb_pitch;
 static int palette = -1;
 
 static uint16_t shown[ADAM_PICTURE_W * ADAM_PICTURE_H];
-static int bottom_dirty;
+static int have_shown, bottom_dirty;
 
 int bmadam_palette(void)
 {
 	if (palette < 0) {
-		palette = host_option_int("palette", 0);
+		palette = atoi(bmadam_option("palette", "0"));
 		if (palette < 0 || palette >= BMADAM_PALETTES)
 			palette = 0;
 	}
@@ -62,6 +66,12 @@ void bmadam_set_palette(int p)
 	adam_set_palette(p);
 	snprintf(text, sizeof text, "%d", p);
 	bmadam_save_setting("palette", text);
+}
+
+void bmadam_reload_palette(void)
+{
+	palette = -1;
+	bmadam_palette();
 }
 
 const char *bmadam_palette_name(int p)
@@ -120,6 +130,7 @@ int bmadam_screen_copy(int force)
 		return FALSE;
 	if (force || memcmp(picture, shown, sizeof shown) != 0) {
 		memcpy(shown, picture, sizeof shown);
+		have_shown = TRUE;
 		copy_lines(0, PICTURE_H);
 		bottom_dirty = FALSE;
 		return TRUE;
@@ -130,6 +141,51 @@ int bmadam_screen_copy(int force)
 		bottom_dirty = FALSE;
 	}
 	return FALSE;
+}
+
+/* The colours in the picture last shown, for captures: adamcore gives RGB565
+   and not the TMS9928A's colour numbers, but there are never more than 16. */
+static uint16_t used[16];
+static int n_used;
+
+static uint8_t colour_index(uint16_t c)
+{
+	int i;
+	for (i = 0; i < n_used; i++)
+		if (used[i] == c)
+			return (uint8_t) i;
+	if (n_used == 16)
+		return 0;
+	used[n_used] = c;
+	return (uint8_t) n_used++;
+}
+
+int bmadam_screen_line(int y, uint8_t line[BMADAM_PICTURE_W])
+{
+	int x;
+	if (!have_shown || y < 0 || y >= PICTURE_H)
+		return FALSE;
+	if (y == 0)
+		n_used = 0;
+	memset(line, colour_index(shown[0]), PICTURE_W);
+	if (y >= BORDER_Y && y < BORDER_Y + ACTIVE_H) {
+		const uint16_t *src = shown + (y - BORDER_Y + CORE_BORDER_Y) * ADAM_PICTURE_W;
+		for (x = 0; x < ADAM_PICTURE_W; x++)
+			line[BORDER_X + x] = colour_index(src[x]);
+	}
+	return TRUE;
+}
+
+void bmadam_screen_palette(uint8_t rgb[16][3])
+{
+	int i;
+	for (i = 0; i < 16; i++) {
+		uint16_t c = i < n_used ? used[i] : 0;
+		int r = c >> 11, g = (c >> 5) & 63, b = c & 31;
+		rgb[i][0] = (uint8_t) (r << 3 | r >> 2);
+		rgb[i][1] = (uint8_t) (g << 2 | g >> 4);
+		rgb[i][2] = (uint8_t) (b << 3 | b >> 2);
+	}
 }
 
 void bmadam_screen_view(int *w, int *h, double *aspect)

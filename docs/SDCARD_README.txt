@@ -16,10 +16,11 @@ Start the ADAM from It, and choose a disk (.dsk, in disks) or a data pack
 cartridges) starts. F12, Machine: Computer Reset (from the drives, or
 SmartWriter), Game Reset (the cartridge), or a ColecoVision instead.
 
-USB sticks (FAT, up to three): while one is in, it is the folder USB: in
+USB sticks (exFAT or FAT, up to three): while one is in, it is the folder USB: in
 the card's top folder in the menu's file browser.
 
   F12        BMAdam's menu          F11        keyboard: ADAM's / controller
+  Shift+F12  saves a screen capture on the card
   F1-F6      Smart Keys I-VI        F7-F10     WILD CARD, UNDO, MOVE, STORE
   Home       HOME                   End        CLEAR
   Esc        ESCAPE/WP              Caps Lock  LOCK
@@ -33,6 +34,9 @@ Networking: choose Ethernet or Wi-Fi under Network in the menu (or add
 network=ethernet or network=wifi to cmdline.txt), then open the address
 shown on screen in a browser to manage the files on this card and start
 disks, data packs and cartridges.
+
+Updating: the web UI's Update page installs a new release's zip, or copy
+the zip here as bmadam-update.zip and start BMAdam.
 
 No need to shut down: just switch it off.
 

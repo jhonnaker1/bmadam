@@ -15,7 +15,8 @@
  *
  * Settings: the machine's (ADAM or ColecoVision, the cartridge, the disks
  * and data pack, the hand controllers) and BMAdam's (video, sound volume,
- * network) are kept in bmadam.cfg in the card's root.
+ * network) are kept in bmadam.cfg in the card's root; a profile has the
+ * machine's of its own (profiles.c).
  *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
@@ -33,6 +34,10 @@
 #include "bmadam.h"
 #include "osd.h"
 #include "adam_machine.h"
+#include "profiles.h"
+#include "../update/update.h"
+#include "screen_capture.h"
+#include "web_media.h"
 
 /* ---- Settings ---------------------------------------------------------------- */
 
@@ -51,7 +56,11 @@ void bmadam_card_path(char *path, unsigned size, const char *dir, const char *na
 
 int bmadam_setting_on(const char *name, int default_value)
 {
-	const char *value = host_option(name, NULL);
+	return bmadam_text_on(bmadam_option(name, NULL), default_value);
+}
+
+int bmadam_text_on(const char *value, int default_value)
+{
 	if (value == NULL || *value == '\0')
 		return default_value;
 	return strcmp(value, "1") == 0 || strcmp(value, "on") == 0
@@ -60,7 +69,7 @@ int bmadam_setting_on(const char *name, int default_value)
 
 void bmadam_save_setting(const char *name, const char *value)
 {
-	if (!host_option_set(name, value) || !host_options_save())
+	if (!bmadam_option_save(name, value))
 		printf("BMAdam: cannot save %s= in bmadam.cfg\n", name);
 }
 
@@ -69,6 +78,7 @@ void bmadam_save_setting(const char *name, const char *value)
 static uint16_t *fb_pixels;
 static int fb_pitch_px;
 static int osd_view;
+static int updating;            /* the updater has the screen (src/update/) */
 
 static double refresh_rate = 60.0;
 static int vsync_lock;
@@ -84,6 +94,10 @@ static void apply_view(void)
 {
 	int w, h;
 	double aspect;
+	if (updating) {
+		host_video_set_view(0, 0, 640, 480, 640.0 / 480.0);
+		return;
+	}
 	if (osd_view) {
 		host_video_set_view(0, 0, 640, 460, 640.0 / 460.0);
 		return;
@@ -194,7 +208,12 @@ int bmadam_colecovision(void)
 
 const char *bmadam_machine_text(void)
 {
-	return bmadam_colecovision() ? "ColecoVision" : "Coleco ADAM";
+	return bmadam_machine_name(bmadam_colecovision());
+}
+
+const char *bmadam_machine_name(int colecovision)
+{
+	return colecovision ? "ColecoVision" : "Coleco ADAM";
 }
 
 static char error_text[160];
@@ -231,11 +250,11 @@ static int start_machine(void)
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;
 	for (d = 0; d < ADAM_DRIVES; d++) {
-		const char *path = host_option(media_setting(d), "");
+		const char *path = bmadam_option(media_setting(d), "");
 		if (path[0] != '\0' && adam_media_path(d)[0] == '\0' && adam_media_insert(d, path) != 0)
 			printf("BMAdam: %s=%s isn't there\n", media_setting(d), path);
 	}
-	cart = host_option("cartridge", "");
+	cart = bmadam_option("cartridge", "");
 	if (cart[0] != '\0' && adam_cartridge_path()[0] == '\0' && adam_cartridge_insert(cart) != 0)
 		printf("BMAdam: cartridge=%s can't be used\n", cart);
 	if (adam_start(&s) != 0) {
@@ -249,11 +268,29 @@ static int start_machine(void)
 	return 0;
 }
 
+static void publish_media(void);
+
 void bmadam_restart_machine(void)
 {
 	bmadam_release_keys();
 	if (start_machine() != 0)
 		osd_message(error_text, TRUE);
+}
+
+/* The other profile's cartridge and media go first: start_machine() puts the
+   new one's in. Closing the files saves what the machine wrote to them. */
+void bmadam_profile_changed(void)
+{
+	int d;
+	bmadam_release_keys();
+	for (d = 0; d < ADAM_DRIVES; d++)
+		adam_media_insert(d, NULL);
+	adam_cartridge_insert(NULL);
+	bmadam_reload_palette();
+	if (start_machine() != 0)
+		osd_notify(error_text);
+	bmadam_reload_joysticks();
+	publish_media();
 }
 
 void bmadam_power_cycle(void)
@@ -309,6 +346,45 @@ int bmadam_speed_percent(void)
 	return speed_percent;
 }
 
+/* The log's line about the card and USB sticks, for each 10 seconds in which
+   they were used (the counts are circle_fatfs_sectorcache_patch.diff's; not
+   in the PC simulator). The log's own few writes don't make a line by
+   themselves, or it would never stop. From BMAtariST, through BMTRS80. */
+#ifndef BMADAM_HOST_LIBC
+void fatfs_disk_stats(unsigned long long stats[9]);
+
+static void report_card(double now)
+{
+	static unsigned long long last[9];
+	static double since;
+	static int slowest_second = 1000;
+	unsigned long long total[9], d[9];
+	int i;
+	if (speed_percent > 0 && speed_percent < slowest_second)
+		slowest_second = speed_percent;
+	if (now - since < 10.0)
+		return;
+	fatfs_disk_stats(total);
+	for (i = 0; i < 9; i++) {
+		d[i] = total[i] - last[i];
+		last[i] = total[i];
+	}
+	if (d[2] != 0 || d[4] > 10)
+		printf("card: %llu reads (%llu cached), %llu KB in %.2f s; "
+		       "%llu writes (%llu of one sector), %llu KB in %.2f s, slowest %.0f ms; "
+		       "the machine at %d%% or more\n",
+		       d[0], d[1], d[2] / 2, d[3] / 1e6,
+		       d[4], d[5], d[6] / 2, d[7] / 1e6, total[8] / 1e3, slowest_second);
+	since = now;
+	slowest_second = 1000;
+}
+#else
+static void report_card(double now)
+{
+	(void) now;
+}
+#endif
+
 /* ---- Disk activity -------------------------------------------------------- */
 
 static int da_enabled = -1;
@@ -347,21 +423,33 @@ static int has_ext(const char *path, const char *ext)
 	return dot != NULL && strcasecmp(dot, ext) == 0;
 }
 
+static int is_cartridge(const char *path)
+{
+	return has_ext(path, ".col") || has_ext(path, ".rom") || has_ext(path, ".bin");
+}
+
+/* A file on a USB stick comes from the web UI as the stick's own path
+   ("USB:/x.dsk"); it goes in as the card's folder for the stick
+   ("/USB:/x.dsk", fswrap.c), as the menu has it, so bmadam.cfg names it
+   the same way. */
+static const char *image_path(const char *path)
+{
+	static char usb_path[BMADAM_MEDIA_PATH_MAX];
+	if (path[0] != '/' && strncasecmp(path, "USB", 3) == 0 && strchr(path, ':') != NULL) {
+		snprintf(usb_path, sizeof usb_path, "/%s", path);
+		return usb_path;
+	}
+	return path;
+}
+
 /* The web UI's "start this file": a cartridge goes in the slot and starts;
    a disk goes in drive 1, or a data pack in the data drive, and the ADAM
    starts from it (its computer reset). */
 static void autostart(const char *path)
 {
-	static char usb_path[620];
-	/* A file on a USB stick comes as the stick's own path ("USB:/x.dsk");
-	   it goes in as the card's folder for the stick ("/USB:/x.dsk",
-	   fswrap.c), as the menu has it, so bmadam.cfg names it the same way. */
-	if (path[0] != '/' && strncasecmp(path, "USB", 3) == 0 && strchr(path, ':') != NULL) {
-		snprintf(usb_path, sizeof usb_path, "/%s", path);
-		path = usb_path;
-	}
+	path = image_path(path);
 	printf("Web UI: starting %s\n", path);
-	if (has_ext(path, ".col") || has_ext(path, ".rom") || has_ext(path, ".bin")) {
+	if (is_cartridge(path)) {
 		if (bmadam_set_cartridge(path) != 0)
 			osd_notify("That isn't a cartridge");
 		return;
@@ -383,6 +471,173 @@ static void autostart(const char *path)
 	}
 	printf("Web UI: %s is not a cartridge, disk or data pack\n", path);
 	osd_notify("Only cartridges, disks and data packs can be started");
+}
+
+/* ---- The web UI's drives and cartridge slot ------------------------------- */
+
+/* What is in them, for the web UI's core: copied under a lock, after each
+   change it asks for and once a second. */
+static char media_path[BMADAM_MEDIA_SLOTS][BMADAM_MEDIA_PATH_MAX];
+static int drives_connected;
+static char media_lock;
+_Static_assert(BMADAM_SLOT_DATA_DRIVE == ADAM_TAPE_DRIVE && BMADAM_SLOT_CARTRIDGE == ADAM_DRIVES,
+               "web_media.h's slots");
+
+static void lock_media(void)
+{
+	while (__atomic_test_and_set(&media_lock, __ATOMIC_ACQUIRE))
+		;
+}
+
+static void unlock_media(void)
+{
+	__atomic_clear(&media_lock, __ATOMIC_RELEASE);
+}
+
+static const char *slot_path(int slot)
+{
+	return slot == BMADAM_SLOT_CARTRIDGE ? adam_cartridge_path() : adam_media_path(slot);
+}
+
+static void publish_media(void)
+{
+	int i;
+	lock_media();
+	for (i = 0; i < BMADAM_MEDIA_SLOTS; i++) {
+		const char *path = slot_path(i);
+		/* A stick's folder under the card's root: the stick's own path. */
+		if (strncasecmp(path, "/USB", 4) == 0 && strchr(path, ':') != NULL)
+			path++;
+		snprintf(media_path[i], sizeof media_path[i], "%s", path);
+	}
+	drives_connected = adam_running() && !adam_is_colecovision();
+	unlock_media();
+}
+
+int bmadam_media_status(int slot, char path[BMADAM_MEDIA_PATH_MAX])
+{
+	int connected;
+	lock_media();
+	strcpy(path, media_path[slot]);
+	connected = drives_connected || slot == BMADAM_SLOT_CARTRIDGE;
+	unlock_media();
+	return connected;
+}
+
+/* PATH from the card's top folder on, which is also the current one:
+   "SD:/x.dsk", "/x.dsk" and "./x.dsk" are all "x.dsk". */
+static const char *path_on_card(const char *path)
+{
+	if (strncasecmp(path, "SD:", 3) == 0)
+		path += 3;
+	while (path[0] == '/' || (path[0] == '.' && path[1] == '/'))
+		path++;
+	return path;
+}
+
+/* Whether two names are the same file (capitals don't count in FAT). */
+static int same_image(const char *a, const char *b)
+{
+	a = path_on_card(a);
+	return *a != '\0' && strcasecmp(a, path_on_card(b)) == 0;
+}
+
+static enum bmadam_media_result change_media(int slot, const char *path)
+{
+	char before[ADAM_DRIVES][BMADAM_MEDIA_PATH_MAX];
+	int d;
+	if (path[0] == '\0') {
+		printf("Web UI: taking out what is in slot %d\n", slot + 1);
+		if (slot == BMADAM_SLOT_CARTRIDGE)
+			bmadam_set_cartridge(NULL);
+		else
+			bmadam_set_media(slot, NULL);
+		return BMADAM_MEDIA_DONE;
+	}
+	if (slot == BMADAM_SLOT_CARTRIDGE ? !is_cartridge(path)
+	    : !has_ext(path, slot == BMADAM_SLOT_DATA_DRIVE ? ".ddp" : ".dsk")) {
+		printf("Web UI: %s doesn't go in there\n", path);
+		return BMADAM_MEDIA_WRONG_KIND;
+	}
+	if (!adam_running() || (slot != BMADAM_SLOT_CARTRIDGE && adam_is_colecovision()))
+		return BMADAM_MEDIA_NO_DRIVE;
+	path = image_path(path);
+	printf("Web UI: inserting %s in slot %d\n", path, slot + 1);
+	if (slot == BMADAM_SLOT_CARTRIDGE)
+		return bmadam_set_cartridge(path) == 0 ? BMADAM_MEDIA_DONE : BMADAM_MEDIA_UNREADABLE;
+	/* From another drive it is moved: two drives writing to one file would
+	   spoil it. */
+	for (d = 0; d < ADAM_DRIVES; d++) {
+		before[d][0] = '\0';
+		if (d != slot && same_image(path, adam_media_path(d))) {
+			snprintf(before[d], sizeof before[d], "%s", adam_media_path(d));
+			bmadam_set_media(d, NULL);
+		}
+	}
+	if (bmadam_set_media(slot, path) == 0)
+		return BMADAM_MEDIA_DONE;
+	printf("Web UI: cannot use %s\n", path);
+	for (d = 0; d < ADAM_DRIVES; d++)
+		if (before[d][0] != '\0')
+			bmadam_set_media(d, before[d]);
+	return BMADAM_MEDIA_UNREADABLE;
+}
+
+/* The request is made and collected on core 0 and done on the emulator's,
+   as the screen captures' (screen_capture.c). */
+enum {
+	MEDIA_IDLE, MEDIA_CLAIMED, MEDIA_QUEUED, MEDIA_WORKING, MEDIA_FINISHED, MEDIA_ABANDONED
+};
+static int media_state;
+static int request_slot;
+static char request_path[BMADAM_MEDIA_PATH_MAX];
+static enum bmadam_media_result request_result;
+
+static int change_media_state(int from, int to)
+{
+	return __atomic_compare_exchange_n(&media_state, &from, to, 0,
+	                                   __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+}
+
+int bmadam_request_media(int slot, const char *path)
+{
+	if (slot < 0 || slot >= BMADAM_MEDIA_SLOTS
+	    || !change_media_state(MEDIA_IDLE, MEDIA_CLAIMED))
+		return FALSE;
+	request_slot = slot;
+	snprintf(request_path, sizeof request_path, "%s", path);
+	__atomic_store_n(&media_state, MEDIA_QUEUED, __ATOMIC_RELEASE);
+	return TRUE;
+}
+
+enum bmadam_media_result bmadam_media_request_result(int timeout)
+{
+	for (;;) {
+		int state = __atomic_load_n(&media_state, __ATOMIC_ACQUIRE);
+		if (state == MEDIA_FINISHED) {
+			enum bmadam_media_result result = request_result;
+			__atomic_store_n(&media_state, MEDIA_IDLE, __ATOMIC_RELEASE);
+			return result;
+		}
+		if (!timeout)
+			return BMADAM_MEDIA_PENDING;
+		if (state == MEDIA_IDLE || state == MEDIA_ABANDONED
+		    || (state == MEDIA_QUEUED && change_media_state(state, MEDIA_IDLE))
+		    || (state == MEDIA_WORKING && change_media_state(state, MEDIA_ABANDONED)))
+			return BMADAM_MEDIA_TIMED_OUT;
+	}
+}
+
+static void do_media_request(void)
+{
+	if (!change_media_state(MEDIA_QUEUED, MEDIA_WORKING))
+		return;
+	request_result = updating ? BMADAM_MEDIA_UPDATING
+	                          : change_media(request_slot, request_path);
+	publish_media();
+	/* Given up on meanwhile: nobody collects it. */
+	if (!change_media_state(MEDIA_WORKING, MEDIA_FINISHED))
+		__atomic_store_n(&media_state, MEDIA_IDLE, __ATOMIC_RELEASE);
 }
 
 /* ---- Requests from the web UI ------------------------------------------ */
@@ -416,13 +671,16 @@ void emu_autostart_interrupt(const char *path)
 
 int bmadam_pending_requests(void)
 {
-	return request_power >= 0 || request_coldstart || request_autostart;
+	return request_power >= 0 || request_coldstart || request_autostart
+	       || __atomic_load_n(&media_state, __ATOMIC_ACQUIRE) == MEDIA_QUEUED
+	       || bmadam_profile_request_pending();
 }
 
 static void power(int off)
 {
 	printf("%s\n", off ? "Shutting down" : "Rebooting");
 	sync_files();
+	host_tcp_close_all();
 	if (off)
 		host_power_off();
 	else
@@ -431,6 +689,9 @@ static void power(int off)
 
 static void handle_requests(void)
 {
+	bmadam_do_captures();
+	do_media_request();
+	bmadam_do_profile_request(PROFILES_PLAYING);
 	if (request_autostart) {
 		__sync_synchronize();
 		autostart(autostart_path);
@@ -448,17 +709,37 @@ static void handle_requests(void)
 	}
 }
 
+/* The updater takes the screen, before the machine starts, or gives it back. */
+void bmadam_updating(int on)
+{
+	updating = on;
+	clear_framebuffer();
+	apply_view();
+}
+
 static double last_sync_time;
 
 void bmadam_idle(void)
 {
 	double now = host_time();
+	if (updating) {
+		bmadam_refuse_captures();
+		do_media_request();
+		bmadam_do_profile_request(PROFILES_UPDATING);
+		if (request_power >= 0)
+			power(request_power);
+		return;
+	}
 	bmadam_feed_silence();
 	if (now - last_sync_time >= 1.0) {
 		last_sync_time = now;
 		sync_files();
 		bmadam_check_usb_sticks();
+		publish_media();
 	}
+	/* The picture is still there under a menu, which needn't close. */
+	bmadam_do_captures();
+	bmadam_do_profile_request(PROFILES_IN_MENU);
 	if (request_power >= 0)
 		handle_requests();
 }
@@ -512,6 +793,10 @@ static void stopped(const char *why)
 			bmadam_idle();
 			handle_requests();
 			host_video_present(TRUE);
+			if (adam_running()) {   /* another profile's can */
+				osd_close();
+				return;
+			}
 		}
 		osd_close();
 		bmadam_menu();
@@ -532,6 +817,7 @@ void bmadam_main(void)
 			host_sleep_us(1000000);
 	}
 	fb_pitch_px = pitch / 2;
+	bmadam_profiles_start();
 	clear_framebuffer();
 	bmadam_screen_init(fb_pixels, fb_pitch_px);
 	apply_view();
@@ -539,9 +825,15 @@ void bmadam_main(void)
 	measure_refresh_rate();
 
 	bmadam_sound_open();
+	/* An update waiting on the card shows its screen before the machine starts,
+	   and reboots if it is installed. */
+	update_run_if_pending();
 	if (start_machine() != 0)
 		stopped(error_text);
 	apply_view();
+	publish_media();
+	if (bmadam_profiles_message()[0] != '\0')
+		osd_notify(bmadam_profiles_message());
 
 	last_second = host_time();
 	frames_at_second = adam_frames();
@@ -587,11 +879,13 @@ void bmadam_main(void)
 		if (now - last_second >= 1.0) {
 			speed_percent = (int) ((adam_frames() - frames_at_second) / (now - last_second)
 			                       / adam_rate() * 100.0 + 0.5);
+			report_card(now);
 			last_second = now;
 			frames_at_second = adam_frames();
 			match_display_rate();
 			sync_files();
 			bmadam_check_usb_sticks();
+			publish_media();
 			show_network_address();
 			check_fujinet();
 		}

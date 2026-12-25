@@ -516,6 +516,31 @@ extern "C" void host_tcp_close(int connection) {
   }
 }
 
+extern "C" void host_tcp_set_min_resend(int connection, unsigned ms) {
+  TcpConnection *c = TcpSlot(connection);
+  if (c != 0) {
+    // circle_tcp_min_rto_option_patch.diff
+    c->socket->SetOptionMinRetransmissionTimeout(ms * 1000);
+  }
+}
+
+extern "C" void host_tcp_close_all(void) {
+  // Deleting a socket only queues its FIN: Circle's network task sends it
+  // (and retransmits it if need be), on this core, while we sleep. From
+  // BMCoco.
+  int closed = 0;
+  for (int i = 0; i < kMaxTcpConnections; i++) {
+    if (s_tcp[i].socket != 0) {
+      host_tcp_close(i);
+      closed++;
+    }
+  }
+  if (closed > 0) {
+    CLogger::Get()->Write(FromNetwork, LogNotice, "Closed %d connection(s)", closed);
+    host_sleep_us(300000);
+  }
+}
+
 // Listening (host_tcp_listen, for FujiNet-PC, which connects in; from
 // BMApple2): a background task waits in Accept() and leaves the connection
 // it gets in s_accepted, which host_tcp_accept() moves into a slot. One

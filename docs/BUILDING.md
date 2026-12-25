@@ -56,7 +56,8 @@ and Pi 400, and `kernel_2712.img` for the Pi 5, Pi 500 and Pi 500+.
 `./build_sdcard.sh pi4 pi5` several. Copy the contents of that folder to the root of a FAT32
 formatted SD card.
 
-The PC tests (`tools/hostsim`, `tools/pi4kms` and `tools/pi4scaler`, below)
+The PC tests (`tools/hostsim`, `tools/pi4kms`, `tools/pi4scaler`,
+`tools/cardcache` and `tools/update`, below)
 run first, and the build stops if any of them fails; `--skip-tests` leaves
 them out.
 
@@ -132,15 +133,30 @@ it with gdb, lldb or strace, and getting a log from the Pi.
 `tools/pi4scaler` tests the shared Pi 4/5 ARM smooth scaling and CRT shader
 (`src/av/scaler.*`): every pixel is checked against crt-pi worked out in
 floating point, and the pictures are written to `tools/pi4scaler/out/`.
+It also tests where the picture goes on the display (`src/av/layout.h`,
+every Pi).
 `tools/pi4kms` tests the Pi 4/5 direct display drivers (`src/kms/`, see
 [PI4.md](PI4.md) and [PI5.md](PI5.md)): shared filter kernels, EDID, mode
-choice, HDMI packets and audio clocks, and each board's display lists and
-PHY settings.
-Both come from BMA800XL.
+choice, HDMI packets and audio clocks, each board's display lists and
+PHY settings, and how frames are paced and buffered.
+Both come from BMA800XL. `tools/cardcache` tests the cache for the SD card
+and USB sticks (`src/patches/circle_fatfs_sectorcache_patch.diff`) on disks
+in memory.
 
 ```
 tools/pi4scaler/run_tests.sh
 tools/pi4kms/run_tests.sh
+tools/cardcache/run_tests.sh
+```
+
+`tools/update/test/run_tests.py` builds the BMAdam Updater (`src/update/`)
+with the PC's C compiler (`cc`, or `HOST_CC`, with AddressSanitizer) and runs
+it on test cards: updates, downgrades, repairs, bad packages and a power cut
+at every step. With Node.js on the PATH it also tests the web UI's Update
+page. `--cache DIR` adds a test with two real releases (see the script).
+
+```
+python3 tools/update/test/run_tests.py
 ```
 
 ## The web UI
@@ -148,6 +164,41 @@ tools/pi4kms/run_tests.sh
 The web UI's pages are in `src/webui/assets/`. They are compiled into the
 kernel through `src/webui/webui_assets.c`, which the Makefile regenerates
 with `tools/gen_webui_assets.py` whenever an asset changes.
+
+## The BMAdam Updater
+
+The updater ([UPDATER.md](UPDATER.md)) is configured by `updater.cfg` in the
+top folder:
+
+| `updater` | What is built |
+| --- | --- |
+| `on` | The updater and the web UI's Update page. |
+| `kernel_only` | The updater only, with no Update page: an update is a release zip copied to the card as `bmadam-update.zip`. |
+| `off` | No updater: `src/update/` is left out, `bmadam-update.zip` is ignored, there is no Update page, the SD card gets no `bmadam-manifest.txt`, and the updater's tests and release check are skipped. No `updater.cfg` is the same. |
+
+`repo` is the GitHub repository whose releases are official. The Update page
+lists and trusts its releases, and `make_all.sh` runs
+`tools/update/gen_update_manifest.py sync`, which adds newly published
+releases to `release/manifest_history.txt` and `release/release_digests.txt`;
+commit those. Leave `repo` empty to never contact GitHub. A fork with its own
+releases sets `repo` to its repository, empties `release/release_digests.txt`
+and runs `gen_update_manifest.py seed`.
+
+`build_sdcard.sh` writes `bmadam-manifest.txt` (this version's files and
+every earlier release's) into `build/sdcard`, so release zips carry it. See
+[tools/update/GEN_UPDATE_MANIFEST.md](../tools/update/GEN_UPDATE_MANIFEST.md).
+
+To try an update before a release:
+
+```
+./build_test_update.sh [version]
+```
+
+turns `build/sdcard` into `build/bmadam-update.zip`, labelled one version
+above `VERSION` (the same version is a repair, a lower one a downgrade). Put
+it in the top folder of a card running a build with the updater, by hand or
+with the web UI's Update page (which warns that it isn't an official
+release), and boot.
 
 ## Layout
 
@@ -170,6 +221,10 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/port/input.c`           | Keyboard, gamepads and GPIO joysticks as the hand controllers |
 | `src/port/roms.c`            | The ROMs on the card                        |
 | `src/port/menu.c`, `osd.c`, `font_adam.h` | The menu, its on-screen display and font (`tools/make_font.py`) |
+| `src/port/profiles.c`        | Profiles: more than one machine on the card |
+| `src/port/screen_capture.c`  | Screen captures                             |
+| `src/port/web_media.h`       | The web UI's drives and cartridge slot (in `platform.c`) |
+| `src/update/`                | The BMAdam Updater (from BMC64, through BMA800XL, BMAmiga, BMTRS80 and BMTI994A) |
 | `src/port/fswrap.c`          | File calls on the Pi (`--wrap`): `stat()` of the card's root, which FatFs can't do, and the USB sticks' folders |
 | `src/port/usbsticks.c`       | USB sticks in the menu's file browser; pulling one out takes its disks out |
 | `src/port/posix_extra.c`     | `access()`, `chmod()`, `umask()` for newlib |
@@ -178,12 +233,16 @@ with `tools/gen_webui_assets.py` whenever an asset changes.
 | `src/pi45/`                  | Pi 5 fan control and power button           |
 | `sdcard/`                    | Files for the SD card                       |
 | `third_party/adamcore`       | adamcore (submodule)                        |
+| `third_party/zlib`           | zlib (submodule), for the updater           |
 | `third_party/circle-stdlib`  | Circle and newlib (submodule)               |
 | `src/av/`                    | Shared Pi 4/5 video, ARM scaling / CRT shader and sound |
 | `src/v3d/`                   | Shared Pi 4/5 GPU driver and CRT rendering  |
 | `src/kms/common/`            | Shared Pi 4/5 filter kernels and mode calculations |
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
-| `tools/hostsim`              | PC test harness                             |
+| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs |
+| `tools/cardcache`            | PC test of the SD card and USB stick cache  |
+| `tools/update`               | The updater's release tools and PC tests    |
+| `release/`                   | The updater's history of every release's files |
 | `tools/pi4scaler`            | PC test of shared Pi 4/5 ARM scaling and CRT rendering |
 | `tools/pi4kms`               | PC test of Pi 4/5 display driver calculations |

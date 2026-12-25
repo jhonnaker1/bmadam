@@ -41,12 +41,12 @@ sudo apt install build-essential git curl unzip python3 gdb strace
 **macOS**: install Xcode's command line tools (`xcode-select --install`),
 which include `clang`, `make`, `git` and the `lldb` debugger.
 
-Get the source, with adamcore (a git submodule):
+Get the source, with adamcore and zlib (git submodules):
 
 ```
 git clone https://github.com/jhonnaker1/bmadam
 cd bmadam
-git submodule update --init third_party/adamcore
+git submodule update --init third_party/adamcore third_party/zlib
 ```
 
 (`git clone --recursive` works too, but also fetches circle-stdlib, which
@@ -60,13 +60,16 @@ tools/hostsim/run_tests.sh
 
 Coleco's ROMs can't be shipped, so without them the tests check only what
 needs none: the message saying the ROMs are missing, the sound output, the
-menu, settings, the web UI's requests, USB sticks and the power key. The
+menu, settings, profiles, the web UI's requests, the updater's screen, the
+Network menu's clock and Wi-Fi settings, USB sticks and the power key. The
 script's `text` command prints the screen as text (the characters in the
 VDP's name table, which is what SmartBASIC, CP/M and many games show), so
 the tests can read it.
 
 With the ROMs (MAME's `adam.zip` unzipped, or `OS7.ROM`, `EOS.ROM` and
-`WRITER.ROM`), SmartWriter starts and is typed in. With a folder of
+`WRITER.ROM`), SmartWriter starts and is typed in, screen
+captures are taken, and disks, data packs and cartridges are changed as the
+web UI does. With a folder of
 software too, each of these is tested if its file is there: `cpm.dsk`
 (CP/M 2.2 for the ADAM: it starts from disk drive 1, saves a file, and the
 disk image changes), `buck.ddp` (Buck Rogers' data pack, loaded from the

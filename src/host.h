@@ -150,15 +150,21 @@ int host_network_address(char *address, unsigned size);
 /* Network state for people: "Wi-Fi 192.168.1.50", "Off", "Ethernet:
    waiting for address"... */
 void host_network_status(char *text, unsigned size);
+/* The network clock (src/network_time_sync.cpp). */
+enum host_clock_state {
+	HOST_CLOCK_OFF, HOST_CLOCK_WAITING, HOST_CLOCK_SYNCING, HOST_CLOCK_IDLE
+};
+/* Local minute of day (-1 until set) and seconds until the next attempt. */
+enum host_clock_state host_clock_status(int *minute, unsigned *retry);
+/* Asks for the time now, unless that is already happening. */
+void host_clock_sync(void);
 /* Runs FN(ARG) in the background, for work that waits on the network
    (connecting to a server that doesn't answer takes minutes), which the
    emulator must not wait for. On the Pi it is a Circle task: it runs
    while the emulator waits for the next frame, and whenever it waits
    itself the emulator goes on. Returns 0 if it can't be started. */
 int host_run_in_background(void (*fn)(void *arg), void *arg);
-/* TCP connections (the virtual modem's, src/port/scc_socket_driver.c). On
-   the Pi
-   they are Circle's own sockets, not the C library's: its socket calls
+/* TCP connections (FujiNet's, src/port/adamcore_net.c). On the Pi they are Circle's own sockets, not the C library's: its socket calls
    hold the lock on the table of open files while they wait (connect()
    for seconds or minutes), so that a file opened meanwhile (a ROM, a
    disk) would wait for ever, and the Pi with it.
@@ -171,6 +177,12 @@ int host_tcp_connect(const char *host, const char *port);
 int host_tcp_recv(int connection, void *buffer, unsigned size);
 int host_tcp_send(int connection, const void *buffer, unsigned size);
 void host_tcp_close(int connection);
+/* Sends data lost on the way again after MS milliseconds at the least (1 s
+   by default), for a peer that doesn't wait that long. (From BMCoco.) */
+void host_tcp_set_min_resend(int connection, unsigned ms);
+/* Closes every connection, so that the far ends know, before a reboot.
+   (From BMCoco.) */
+void host_tcp_close_all(void);
 /* Listens for connections on PORT, in the background, once the network is
    up (one port only). host_tcp_accept() returns the next connection made
    to it, as host_tcp_connect() does, or -1 if there is none yet. Returns 0

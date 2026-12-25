@@ -40,9 +40,9 @@ enum {
 	USAGE_RCTRL = 0xe4, USAGE_RSHIFT = 0xe5, USAGE_RALT = 0xe6, USAGE_RGUI = 0xe7
 };
 
-/* F12 opens the menu (as in the other BM emulators). F1 to F10 are the
-   ADAM's own keys (keymap.c), F11 switches the keyboard between the
-   ADAM's keyboard and hand controller 1. */
+/* F12 opens the menu (as in the other BM emulators), and with Shift takes a
+   screen capture. F1 to F10 are the ADAM's own keys (keymap.c), F11 switches
+   the keyboard between the ADAM's keyboard and hand controller 1. */
 #define KEY_MENU   USAGE_F12
 #define KEY_SWITCH USAGE_F11
 
@@ -71,6 +71,7 @@ void bmadam_request_power(int power_off);
 int bmadam_pending_requests(void);
 /* The machine emulated: "Coleco ADAM". */
 const char *bmadam_machine_text(void);
+const char *bmadam_machine_name(int colecovision);
 /* How fast the emulation runs, in percent of the real machine's speed,
    over the last second or so. */
 int bmadam_speed_percent(void);
@@ -81,6 +82,12 @@ void bmadam_set_disk_activity(int on);
 /* The machine's settings (in bmadam.cfg) changed: ADAM or ColecoVision,
    the Super Game Module. It is built again and starts afresh. */
 void bmadam_restart_machine(void);
+/* Another profile runs (profiles.c): the machine is built again from its
+   settings, with its cartridge and media. */
+void bmadam_profile_changed(void);
+/* The updater (src/update/) takes the screen, all 640x480 of it, or gives it
+   back. */
+void bmadam_updating(int on);
 /* Switches the machine off and on. */
 void bmadam_power_cycle(void);
 /* The reset switches: the computer's (the ADAM starts from its drives, or
@@ -110,8 +117,10 @@ int bmadam_set_cartridge(const char *path);
 /* A disk in drive N (0-3), or a data pack in ADAM_TAPE_DRIVE, kept in
    bmadam.cfg; NULL takes it out. Returns 0, or -1. */
 int bmadam_set_media(int drive, const char *path);
-/* Settings in bmadam.cfg. */
+/* Settings in bmadam.cfg (the running profile's, for the machine's own). */
 int bmadam_setting_on(const char *name, int default_value);
+/* Whether a setting's text (NULL or "" for none) is on. */
+int bmadam_text_on(const char *value, int default_value);
 void bmadam_save_setting(const char *name, const char *value);
 
 /* ---- roms.c --------------------------------------------------------------- */
@@ -155,11 +164,20 @@ void bmadam_screen_view(int *w, int *h, double *aspect);
 /* Lines at the bottom of the picture the notification and disk light are
    drawn over: they are copied again each frame. */
 void bmadam_screen_dirty_bottom(void);
+/* The picture last copied, with its border and nothing drawn over it, for
+   screen captures: line Y as numbers 0-15 (FALSE if there is none yet), from
+   line 0 on, and then the colours those stand for. */
+#define BMADAM_PICTURE_W 284
+#define BMADAM_PICTURE_H 240
+int bmadam_screen_line(int y, uint8_t line[BMADAM_PICTURE_W]);
+void bmadam_screen_palette(uint8_t rgb[16][3]);
 /* The colours (palette=): adamcore's. */
 #define BMADAM_PALETTES 4
 int bmadam_palette(void);
 void bmadam_set_palette(int palette);
 const char *bmadam_palette_name(int palette);
+/* Reads palette= again. */
+void bmadam_reload_palette(void);
 
 /* ---- keymap.c ---------------------------------------------------------------- */
 
@@ -187,6 +205,8 @@ const char *bmadam_joystick_source_name(int source);
    a ColecoVision has no keyboard, so there it always is. */
 int bmadam_keyboard_is_controller(void);
 void bmadam_set_keyboard_controller(int on);
+/* Reads joy1=, joy2= and keyboard_controller= again. */
+void bmadam_reload_joysticks(void);
 
 /* ---- statusbar.c --------------------------------------------------------- */
 

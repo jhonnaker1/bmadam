@@ -166,6 +166,13 @@ static int node_drive(int node)
 	return node >= 4 && node <= 8 ? node - 4 : -1;
 }
 
+/* A block's halves in one piece, where they are next to each other: a data
+   pack's. One read or write of the card, not two. */
+static int whole_block(long lo, long hi)
+{
+	return hi == lo + 512;
+}
+
 /* Where block B's two halves are in the image. */
 static void block_offsets(const struct drive *d, uint32_t b, long *lo, long *hi)
 {
@@ -203,7 +210,10 @@ static int drive_read(void *ud, int node, uint32_t block, uint8_t *buf)
 	if (block >= d->blocks)
 		return ADAMCORE_BLOCK_NO_BLOCK;
 	block_offsets(d, block, &lo, &hi);
-	if (fseek(d->file, lo, SEEK_SET) != 0 || fread(buf, 1, 512, d->file) != 512
+	if (whole_block(lo, hi)) {
+		if (fseek(d->file, lo, SEEK_SET) != 0 || fread(buf, 1, 1024, d->file) != 1024)
+			return ADAMCORE_BLOCK_BAD_BLOCK;
+	} else if (fseek(d->file, lo, SEEK_SET) != 0 || fread(buf, 1, 512, d->file) != 512
 	    || fseek(d->file, hi, SEEK_SET) != 0 || fread(buf + 512, 1, 512, d->file) != 512)
 		return ADAMCORE_BLOCK_BAD_BLOCK;
 	last_access = host_time();
@@ -226,7 +236,10 @@ static int drive_write(void *ud, int node, uint32_t block, const uint8_t *buf)
 	if (!d->writable)
 		return ADAMCORE_BLOCK_BAD_BLOCK;
 	block_offsets(d, block, &lo, &hi);
-	if (fseek(d->file, lo, SEEK_SET) != 0 || fwrite(buf, 1, 512, d->file) != 512
+	if (whole_block(lo, hi)) {
+		if (fseek(d->file, lo, SEEK_SET) != 0 || fwrite(buf, 1, 1024, d->file) != 1024)
+			return ADAMCORE_BLOCK_BAD_BLOCK;
+	} else if (fseek(d->file, lo, SEEK_SET) != 0 || fwrite(buf, 1, 512, d->file) != 512
 	    || fseek(d->file, hi, SEEK_SET) != 0 || fwrite(buf + 512, 1, 512, d->file) != 512)
 		return ADAMCORE_BLOCK_BAD_BLOCK;
 	last_access = host_time();

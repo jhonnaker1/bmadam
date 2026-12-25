@@ -134,6 +134,7 @@ async function pollStatus() {
     $("i-ver").textContent = s.version
       ? "BMAdam " + s.version + (s.git ? " (" + s.git + ")" : "") : "—";
     $("i-uptime").textContent = fmtUptime(s.uptime_secs);
+    refreshMedia();
 
     if (rebooting) {
       rebooting = false;
@@ -160,6 +161,55 @@ async function pollStatus() {
 
 export function startStatusPolling() {
   pollStatus();
+}
+
+// ---- drives and cartridge slot (after BMA800XL's Media card) ----
+
+async function refreshMedia() {
+  let media;
+  try {
+    media = await api.getMedia();
+  } catch (e) {
+    return; /* keep what is shown */
+  }
+  const box = $("disk-list");
+  box.textContent = "";
+  for (const f of media) {
+    const unit = document.createElement("span");
+    unit.className = "unit";
+    unit.textContent = api.slotName(f.slot);
+    const img = document.createElement("span");
+    const name = f.path.split("/").pop();
+    img.className = "img" + (name ? "" : " empty");
+    img.textContent = (name || "empty") + (f.connected ? "" : " (not connected)");
+    if (name) img.title = f.vol + ":" + f.path;
+    let button = document.createElement("span");
+    if (name) {
+      button = document.createElement("button");
+      button.className = "btn";
+      button.textContent = "Eject";
+      button.title = "Eject " + name + " from " + api.slotName(f.slot);
+      button.addEventListener("click", () => ejectMedia(button, f.slot, name));
+    }
+    box.append(unit, img, button);
+  }
+  $("disk-card").hidden = !media.length;
+}
+
+async function ejectMedia(button, slot, name) {
+  button.disabled = true;
+  const msg = $("disk-msg");
+  try {
+    await api.ejectMedia(slot);
+    msg.className = "msg";
+    msg.textContent = "Ejected " + name + ".";
+  } catch (e) {
+    msg.className = "msg err";
+    msg.textContent = "Could not eject " + name + " — " + e.message;
+    button.disabled = false;
+    return;
+  }
+  refreshMedia();
 }
 
 // A storage bar for the SD card and each USB stick plugged in.
@@ -291,12 +341,33 @@ async function disableWebUi() {
     "reboot unless disabled in the Network menu.";
 }
 
+async function takeScreenCapture() {
+  const button = $("qa-capture");
+  const message = $("action-msg");
+  button.disabled = true;
+  message.className = "msg";
+  message.textContent = "Taking screen capture…";
+  try {
+    const name = await api.takeScreenCapture();
+    const link = document.createElement("a");
+    link.href = "#/screen-captures";
+    link.textContent = "Screen Captures";
+    message.replaceChildren("Saved " + name + ". View ", link, ".");
+  } catch (e) {
+    message.className = "msg err";
+    message.textContent = "Screen capture failed — " + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 export function initDashboard() {
   $("qa-reboot").addEventListener("click", doReboot);
   $("nav-reboot").addEventListener("click", doReboot);
   $("qa-shutdown").addEventListener("click", doShutdown);
   $("nav-shutdown").addEventListener("click", doShutdown);
   $("qa-reset").addEventListener("click", doHardReset);
+  $("qa-capture").addEventListener("click", takeScreenCapture);
   $("qa-disable").addEventListener("click", disableWebUi);
 
   document.addEventListener("visibilitychange", () => {

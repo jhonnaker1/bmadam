@@ -29,7 +29,7 @@
 // clicking the name does the most common one (open a folder, run, edit).
 //
 
-import { $, fmtBytes, normPath, parentPath } from "./util.js";
+import { $, fmtBytes, normPath, parentPath, tableSort } from "./util.js";
 import * as api from "./api.js";
 import { openEditor } from "./editor.js";
 import { toggleMenu } from "./menu.js";
@@ -45,7 +45,7 @@ let fbNames = new Set(); // file names in the current folder (for overwrite chec
 
 const FILE_ICONS = {
   dsk: "▣", do: "▣", po: "▣", nib: "▣", woz: "▣", "2mg": "▣", "2img": "▣",
-  hdv: "▣", shk: "▤", sdk: "▤", txt: "≣", zip: "▤",
+  hdv: "▣", ddp: "▣", col: "▪", rom: "▪", bin: "▪", shk: "▤", sdk: "▤", txt: "≣", zip: "▤",
 };
 
 const extOf = (name) => (name.split(".").pop() || "").toLowerCase();
@@ -55,8 +55,12 @@ function isRunnable(name) {
   return canRun(extOf(name));
 }
 
-// Disk images are started: put in the drive that boots them, and the
-// machine restarted (emu_autostart_interrupt in src/port/platform.c).
+// The slots a file can go in while the ADAM runs. (Cartridges are started.)
+const slotsFor = (name) =>
+  ({ dsk: ["1", "2", "3", "4"], ddp: ["5"] })[extOf(name)] || [];
+
+// Files are started: put in the slot or drive that starts them, and the
+// machine reset (emu_autostart_interrupt in src/port/platform.c).
 const runVerb = (name) => "Start";
 
 function fileIcon(name, isDir) {
@@ -141,6 +145,12 @@ function rowActions(e, path) {
   if (!e.dir && isRunnable(e.name)) {
     items.push({ label: runVerb(e.name), run: () => runFile(path, e.name) });
   }
+  if (!e.dir) {
+    for (const slot of slotsFor(e.name)) {
+      items.push({ label: "Insert in " + api.slotName(slot),
+                   run: () => insertFile(slot, path, e.name) });
+    }
+  }
   if (!e.dir && e.edit) {
     items.push({ label: "Edit…", run: () => editFile(path, e.name) });
   }
@@ -174,51 +184,14 @@ const shortTime = (mtime) => mtime.slice(0, 16).replace("T", " ");
 
 // ---- sorting ----
 
-// Each column's first direction: names A–Z, sizes and dates largest and
-// newest first (so new uploads come to the top).
-const SORT_FIRST_DIR = { name: 1, size: -1, mtime: -1 };
-const SORT_STORE = "bma800xl.files.sort";
-
-// Remembered in this browser only; any problem with storage just means
-// sorting by name.
-function loadSort() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SORT_STORE));
-    if (s && SORT_FIRST_DIR[s.key] && (s.dir === 1 || s.dir === -1)) return s;
-  } catch (e) {
-    /* no storage */
-  }
-  return { key: "name", dir: 1 };
-}
-
-let fbSort = loadSort();
-
-function setSort(key, dir) {
-  fbSort = { key, dir };
-  try {
-    localStorage.setItem(SORT_STORE, JSON.stringify(fbSort));
-  } catch (e) {
-    /* no storage */
-  }
-  showSort();
-  if (fbListing) renderListing();
-}
-
-// A header click sorts by that column, or turns the order round if it
-// already does.
-function sortBy(key) {
-  setSort(key, fbSort.key === key ? -fbSort.dir : SORT_FIRST_DIR[key]);
-}
-
-function showSort() {
-  for (const b of document.querySelectorAll(".fb-sort-h")) {
-    const on = b.dataset.sort === fbSort.key;
-    b.parentElement.setAttribute("aria-sort",
-      on ? (fbSort.dir === 1 ? "ascending" : "descending") : "none");
-    b.dataset.arrow = on ? (fbSort.dir === 1 ? "▲" : "▼") : "";
-  }
-  $("fb-sort").value = fbSort.key + ":" + fbSort.dir;
-}
+const { state: fbSort, init: initFileSort } = tableSort({
+  view: "view-files",
+  picker: "fb-sort",
+  storageKey: "bma800xl.files.sort",
+  firstDir: { name: 1, size: -1, mtime: -1 },
+  initial: { key: "name", dir: 1 },
+  onChange: () => { if (fbListing) renderListing(); },
+});
 
 // Folders stay above files; within each, by the chosen column, then by name.
 function compareEntries(a, b) {
@@ -390,6 +363,20 @@ async function runFile(path, name) {
     return;
   }
   $("fb-status").textContent = "Started " + name + ".";
+}
+
+// Swap disks: the machine goes on running.
+async function insertFile(slot, path, name) {
+  $("fb-status").className = "msg";
+  $("fb-status").textContent = "Inserting " + name + " in " + api.slotName(slot) + "…";
+  try {
+    await api.insertMedia(slot, fbVol, path);
+  } catch (e) {
+    $("fb-status").className = "msg err";
+    $("fb-status").textContent = "Could not insert " + name + " — " + e.message;
+    return;
+  }
+  $("fb-status").textContent = name + " is in " + api.slotName(slot) + ".";
 }
 
 // ---- edit ----
@@ -578,15 +565,7 @@ export function initFiles() {
   dropTarget($("fb-drop"));
   dropTarget($("fb-card"));
 
-  for (const b of document.querySelectorAll(".fb-sort-h")) {
-    b.type = "button";
-    b.addEventListener("click", () => sortBy(b.dataset.sort));
-  }
-  $("fb-sort").addEventListener("change", (e) => {
-    const [key, dir] = e.target.value.split(":");
-    setSort(key, Number(dir));
-  });
-  showSort();
+  initFileSort();
 }
 
 // Files dropped on `el` upload to the current folder. Only file drags are

@@ -88,6 +88,7 @@ REQUIRED_FILES=(
     "licenses/newlib.txt"
     "licenses/libgloss.txt"
     "licenses/GCC-Runtime.txt"
+    "licenses/zlib.txt"
     "wpa_supplicant.conf.example"
 
     # Wi-Fi firmware and redistribution licences (build_sdcard.sh only
@@ -136,6 +137,12 @@ fi
 RELEASE_DIRECTORY=${1:-$SRC_DIR/build/sdcard}
 RELEASE_DIRECTORY=${RELEASE_DIRECTORY%/}
 
+# The updater's manifest when the updater is built in (updater.cfg).
+if [ "$(python3 "$SRC_DIR/tools/update/updater_cfg.py" kernel)" = "yes" ]
+then
+    REQUIRED_FILES+=("bmadam-manifest.txt")
+fi
+
 if [ ! -d "$RELEASE_DIRECTORY" ]
 then
     echo "Release directory does not exist: $RELEASE_DIRECTORY" >&2
@@ -153,6 +160,17 @@ do
     elif [ ! -s "$RELEASE_DIRECTORY/$required_file" ]
     then
         echo "Empty: $required_file"
+        problems=1
+    fi
+done
+
+# The user's own settings and profiles never go in a release (the updater
+# would replace them).
+for user_file in bmadam.cfg wpa_supplicant.conf profiles
+do
+    if [ -e "$RELEASE_DIRECTORY/$user_file" ]
+    then
+        echo "Must not be in a release: $user_file"
         problems=1
     fi
 done

@@ -24,6 +24,7 @@
 #include "bmadam.h"
 #include "osd.h"
 #include "adam_machine.h"
+#include "profiles.h"
 
 #ifndef BMADAM_VERSION
 #define BMADAM_VERSION "dev"
@@ -42,7 +43,7 @@ static char cart_dir[256], disk_dir[256];
 
 static void save_setting(const char *name, const char *value)
 {
-	if (!host_option_set(name, value) || !host_options_save())
+	if (!bmadam_option_save(name, value))
 		osd_message("Cannot save bmadam.cfg", TRUE);
 }
 
@@ -237,7 +238,7 @@ static int machine_menu(void)
 			{"Switch Off and On", NULL, 0, M_POWER},
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"Machine", kinds[cv], OSD_ITEM_SUBMENU, M_KIND},
-			{"Super Game Module (ColecoVision)", NULL, check(setting_on("sgm", TRUE)), M_SGM},
+			{"Super Game Module", NULL, check(setting_on("sgm", TRUE)), M_SGM},
 			{"Keyboard Is Hand Controller 1 (F11)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
@@ -269,11 +270,8 @@ static int machine_menu(void)
 			break;
 		case M_SGM:
 			save_setting("sgm", setting_on("sgm", TRUE) ? "0" : "1");
-			if (cv) {
-				bmadam_restart_machine();
-				return TRUE;
-			}
-			break;
+			bmadam_restart_machine();
+			return TRUE;
 		case M_KEYS:
 			bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
 			break;
@@ -503,7 +501,12 @@ static void sound_menu(void)
 
 /* ---- Network --------------------------------------------------------------- */
 
-static char wifi_ssid[33], wifi_psk[64], wifi_country[3];
+/* The Wi-Fi network: its name, and its password (8 to 63 characters,
+   written in quotes) or a key worked out from it (64 hex digits, written
+   as they are: wifi_psk_raw), as wpa_supplicant.conf has them. From
+   BMCoco and BMApple2. */
+static char wifi_ssid[33], wifi_psk[65], wifi_country[3];
+static int wifi_psk_raw;
 
 static void wpa_path(char *path, size_t size)
 {
@@ -512,18 +515,31 @@ static void wpa_path(char *path, size_t size)
 	snprintf(path, size, "%s%s%s", root, len > 0 && root[len - 1] == '/' ? "" : "/", WPA_CONFIG);
 }
 
-static void copy_quoted(char *dst, size_t size, const char *src)
+/* A value from wpa_supplicant.conf: in quotes up to the last one on the
+   line, as wpa_supplicant reads it (so a password may have a " in it), or
+   up to the end of the line. Returns whether it was in quotes. */
+static int copy_quoted(char *dst, size_t size, const char *src)
 {
-	const char *end;
-	if (*src == '"')
+	const char *end = src + strcspn(src, "\r\n");
+	int quoted = FALSE;
+	if (*src == '"') {
+		const char *last;
 		src++;
-	end = strchr(src, '"');
-	if (end == NULL)
-		end = src + strcspn(src, "\r\n");
+		for (last = end; last > src && last[-1] != '"'; last--)
+			;
+		if (last > src) {
+			end = last - 1;
+			quoted = TRUE;
+		}
+	} else {
+		while (end > src && (end[-1] == ' ' || end[-1] == '\t'))
+			end--;
+	}
 	if ((size_t) (end - src) >= size)
 		end = src + size - 1;
 	memcpy(dst, src, end - src);
 	dst[end - src] = '\0';
+	return quoted;
 }
 
 static void read_wifi_config(void)
@@ -531,6 +547,7 @@ static void read_wifi_config(void)
 	char path[256], line[160];
 	FILE *f;
 	wifi_ssid[0] = wifi_psk[0] = '\0';
+	wifi_psk_raw = FALSE;
 	strcpy(wifi_country, "US");
 	wpa_path(path, sizeof(path));
 	f = fopen(path, "r");
@@ -543,7 +560,7 @@ static void read_wifi_config(void)
 		else if (strncmp(p, "ssid=", 5) == 0 && wifi_ssid[0] == '\0')
 			copy_quoted(wifi_ssid, sizeof(wifi_ssid), p + 5);
 		else if (strncmp(p, "psk=", 4) == 0 && wifi_psk[0] == '\0')
-			copy_quoted(wifi_psk, sizeof(wifi_psk), p + 4);
+			wifi_psk_raw = !copy_quoted(wifi_psk, sizeof(wifi_psk), p + 4);
 	}
 	fclose(f);
 }
@@ -557,7 +574,9 @@ static int write_wifi_config(void)
 	if (f == NULL)
 		return FALSE;
 	fprintf(f, "country=%s\n\nnetwork={\n\tssid=\"%s\"\n", wifi_country, wifi_ssid);
-	if (wifi_psk[0] != '\0')
+	if (wifi_psk[0] != '\0' && wifi_psk_raw)
+		fprintf(f, "\tpsk=%s\n\tkey_mgmt=WPA-PSK\n", wifi_psk);
+	else if (wifi_psk[0] != '\0')
 		fprintf(f, "\tpsk=\"%s\"\n\tkey_mgmt=WPA-PSK\n", wifi_psk);
 	else
 		fprintf(f, "\tkey_mgmt=NONE\n");
@@ -571,6 +590,8 @@ static void edit_wifi(const char *title, char *value, size_t size, int secret)
 	snprintf(text, sizeof(text), "%s", value);
 	if (osd_edit(title, text, size < sizeof(text) ? size : sizeof(text), secret)) {
 		snprintf(value, size, "%s", text);
+		if (value == wifi_psk)
+			wifi_psk_raw = FALSE;     /* typed: a password */
 		if (write_wifi_config())
 			reboot_needed = TRUE;
 		else
@@ -613,8 +634,10 @@ static int scan_wifi(void)
 	chosen = osd_menu("Choose a Wi-Fi Network", items, n, &sel);
 	if (chosen < 0)
 		return 0;
-	if (!aps[chosen].secure || strcmp(wifi_ssid, aps[chosen].ssid) != 0)
+	if (!aps[chosen].secure || strcmp(wifi_ssid, aps[chosen].ssid) != 0) {
 		wifi_psk[0] = '\0';
+		wifi_psk_raw = FALSE;
+	}
 	snprintf(wifi_ssid, sizeof(wifi_ssid), "%s", aps[chosen].ssid);
 	if (!write_wifi_config()) {
 		osd_message("Cannot write " WPA_CONFIG, TRUE);
@@ -625,10 +648,51 @@ static int scan_wifi(void)
 	return aps[chosen].secure && wifi_psk[0] == '\0' ? 2 : 1;
 }
 
+/* The network clock's line in the Network menu (from BMA800XL). */
+static char clock_text[40];
+static double next_clock_check;
+
+static int clock_changed(void)
+{
+	char text[sizeof clock_text];
+	enum host_clock_state state;
+	unsigned retry;
+	int minute;
+	if (host_time() < next_clock_check)
+		return FALSE;
+	next_clock_check = host_time() + 0.5;
+	state = host_clock_status(&minute, &retry);
+	if (minute >= 0)
+		snprintf(text, sizeof text, "%02d:%02d%s", minute / 60, minute % 60,
+		         state == HOST_CLOCK_SYNCING ? " (syncing...)" : "");
+	else if (state == HOST_CLOCK_SYNCING)
+		strcpy(text, "Syncing...");
+	else if (state == HOST_CLOCK_IDLE && retry > 0)
+		snprintf(text, sizeof text, "Not set (retry in %u min)", (retry + 59) / 60);
+	else
+		strcpy(text, "Not set");
+	if (strcmp(text, clock_text) == 0)
+		return FALSE;
+	strcpy(clock_text, text);
+	return TRUE;
+}
+
+static void sync_clock(void)
+{
+	unsigned retry;
+	int minute;
+	switch (host_clock_status(&minute, &retry)) {
+	case HOST_CLOCK_IDLE: host_clock_sync(); break;
+	case HOST_CLOCK_OFF: osd_message("Networking is off.", TRUE); break;
+	case HOST_CLOCK_WAITING: osd_message("Waiting for the network.", TRUE); break;
+	case HOST_CLOCK_SYNCING: break;   /* the menu says so */
+	}
+}
+
 static void network_menu(void)
 {
 	enum { N_DEVICE, N_SCAN, N_SSID, N_PASSWORD, N_COUNTRY, N_WEBUI, N_PIN, N_TIMEZONE,
-	       N_FUJINET, N_FUJINET_PORT, N_REBOOT };
+	       N_SYNC, N_FUJINET, N_FUJINET_PORT, N_REBOOT };
 	static const char *const devices[] = {"off", "ethernet", "wifi", NULL};
 	static const char *const device_names[] = {"Off", "Ethernet", "Wi-Fi", NULL};
 	int sel = 2;
@@ -659,6 +723,7 @@ static void network_menu(void)
 				{"Web UI", NULL, check(setting_on("webui", TRUE)), N_WEBUI},
 				{"Web UI PIN", pin[0] ? pin : "(none)", OSD_ITEM_SUBMENU, N_PIN},
 				{"Time Zone", tz, OSD_ITEM_SUBMENU, N_TIMEZONE},
+				{"Sync Time Now", clock_text, 0, N_SYNC},
 				{"FujiNet (FujiNet-PC)", fujinet ? (adam_fujinet_connected() ? "connected"
 				                                   : "waiting") : NULL,
 				 check(fujinet), N_FUJINET},
@@ -667,7 +732,11 @@ static void network_menu(void)
 				{"Changes apply after a reboot.", NULL, OSD_ITEM_LABEL, -1},
 				{"Reboot Now", NULL, 0, N_REBOOT},
 			};
+			next_clock_check = 0.0;
+			clock_changed();
+			osd_menu_watch(clock_changed);
 			chosen = osd_menu("Network", items, sizeof(items) / sizeof(items[0]), &sel);
+			osd_menu_watch(NULL);
 		}
 		switch (chosen) {
 		case N_DEVICE:
@@ -727,6 +796,9 @@ static void network_menu(void)
 			}
 			break;
 		}
+		case N_SYNC:
+			sync_clock();
+			break;
 		case N_FUJINET:
 			/* The machine starts again, with adamcore listening or not. */
 			save_setting("fujinet", fujinet ? "0" : "1");
@@ -781,11 +853,101 @@ static void offer_reboot(void)
 		power(0);
 }
 
+/* ---- Profiles -------------------------------------------------------------- */
+
+/* Chooses a profile: with OTHERS, not Main nor the one running (those can't
+   be deleted). Returns FALSE for none. */
+static int choose_profile(const char *title, int others, struct bmadam_profile *chosen)
+{
+	static struct bmadam_profile list[PROFILES_MAX];
+	struct osd_item items[PROFILES_MAX];
+	const char *running = bmadam_profile_running()->id;
+	int n_all = bmadam_profiles_list(list), n = 0, sel = 0, i;
+	for (i = 0; i < n_all; i++) {
+		int is_running = strcmp(list[i].id, running) == 0;
+		if (others && (is_running || strcmp(list[i].id, PROFILE_MAIN) == 0))
+			continue;
+		if (is_running)
+			sel = n;
+		items[n++] = (struct osd_item){list[i].name, is_running ? "running" : NULL, 0, i};
+	}
+	i = osd_menu(title, items, n, &sel);
+	if (i < 0)
+		return FALSE;
+	*chosen = list[i];
+	return TRUE;
+}
+
+/* Returns TRUE if the machine was started again as another profile. */
+static int profiles_menu(void)
+{
+	enum { P_SWITCH, P_NEW, P_RENAME, P_DELETE };
+	int sel = 0;
+	for (;;) {
+		static struct bmadam_profile list[PROFILES_MAX];
+		const struct bmadam_profile *running = bmadam_profile_running();
+		int is_main = strcmp(running->id, PROFILE_MAIN) == 0;
+		int can_delete = bmadam_profiles_list(list) > (is_main ? 1 : 2);
+		struct osd_item items[] = {
+			{"Switch to", running->name, OSD_ITEM_SUBMENU, P_SWITCH},
+			{"New from the Settings Now", NULL, OSD_ITEM_SUBMENU, P_NEW},
+			{"Rename This Profile", NULL, is_main ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, P_RENAME},
+			{"Delete a Profile", NULL, can_delete ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, P_DELETE},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"Each is an ADAM or a ColecoVision with", NULL, OSD_ITEM_LABEL, -1},
+			{"its own cartridge, disks, data pack,", NULL, OSD_ITEM_LABEL, -1},
+			{"controllers and colours. The rest is", NULL, OSD_ITEM_LABEL, -1},
+			{"the same in all. Switching starts the", NULL, OSD_ITEM_LABEL, -1},
+			{"machine again.", NULL, OSD_ITEM_LABEL, -1},
+		};
+		struct bmadam_profile p;
+		char name[PROFILE_NAME_MAX + 1], text[80], why[160];
+		int ok = TRUE;
+		switch (osd_menu("Profiles", items, sizeof items / sizeof items[0], &sel)) {
+		case P_SWITCH:
+			if (!choose_profile("Switch to", FALSE, &p) || strcmp(p.id, running->id) == 0)
+				break;
+			ok = bmadam_profile_switch(p.id, why, sizeof why);
+			if (ok)
+				return TRUE;
+			break;
+		case P_NEW:
+			name[0] = '\0';
+			if (osd_edit("Name of the New Profile", name, sizeof name, FALSE) && name[0]) {
+				ok = bmadam_profile_create(name, why, sizeof why);
+				if (ok) {
+					snprintf(text, sizeof text, "Now running as %s.", name);
+					osd_message(text, TRUE);
+				}
+			}
+			break;
+		case P_RENAME:
+			snprintf(name, sizeof name, "%s", running->name);
+			if (osd_edit("Profile Name", name, sizeof name, FALSE) && name[0])
+				ok = bmadam_profile_rename(running->id, name, why, sizeof why);
+			break;
+		case P_DELETE:
+			if (!choose_profile("Delete a Profile", TRUE, &p))
+				break;
+			snprintf(text, sizeof text, "%s: its files are kept.", p.name);
+			if (osd_confirm("Delete Profile?", text))
+				ok = bmadam_profile_delete(p.id, why, sizeof why);
+			break;
+		default:
+			return FALSE;
+		}
+		if (!ok)
+			osd_message(why, TRUE);
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
 /* ---- Main menu ---------------------------------------------------------------- */
 
 void bmadam_menu(void)
 {
-	enum { M_CART, M_DISKS, M_COMPUTER, M_GAME, M_MACHINE, M_JOYSTICKS,
+	enum { M_CART, M_DISKS, M_COMPUTER, M_GAME, M_MACHINE, M_PROFILES, M_JOYSTICKS,
 	       M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT, M_REBOOT, M_OFF };
 	static int sel = 0;
 	char title[48], speed[48];
@@ -802,6 +964,7 @@ void bmadam_menu(void)
 			{"Game Reset (the Cartridge)", NULL, cv ? OSD_ITEM_LABEL : 0, M_GAME},
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"Machine", bmadam_machine_text(), OSD_ITEM_SUBMENU, M_MACHINE},
+			{"Profiles", bmadam_profile_running()->name, OSD_ITEM_SUBMENU, M_PROFILES},
 			{"Hand Controllers", NULL, OSD_ITEM_SUBMENU, M_JOYSTICKS},
 			{"Video", NULL, OSD_ITEM_SUBMENU, M_VIDEO},
 			{"Sound", NULL, OSD_ITEM_SUBMENU, M_SOUND},
@@ -834,6 +997,7 @@ void bmadam_menu(void)
 			break;
 		case M_GAME: bmadam_reset(TRUE); leave = TRUE; break;
 		case M_MACHINE: leave = machine_menu() && adam_running(); break;
+		case M_PROFILES: leave = profiles_menu(); break;
 		case M_JOYSTICKS: joysticks_menu(); break;
 		case M_VIDEO: video_menu(); break;
 		case M_SOUND: sound_menu(); break;

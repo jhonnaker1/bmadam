@@ -13,14 +13,29 @@ CC ?= cc
 OUT := build
 
 CFLAGS = -O2 -g -DBMADAM_HOST_LIBC
-PORT_SRCS = platform.c menu.c osd.c fswrap.c usbsticks.c $(ADAMCORE_PORT_SRCS)
+PORT_SRCS = platform.c menu.c osd.c fswrap.c usbsticks.c profiles.c $(ADAMCORE_PORT_SRCS)
 PORT_HEADERS = $(wildcard $(ROOT)/src/port/*.h) $(ROOT)/src/host.h
+
+ZLIB := $(ROOT)/third_party/zlib
+include $(ROOT)/src/port/zlib.mk
+
+# The updater (src/update/), with the card's files in the test's folder.
+UPDATE_SRCS := update_boot.c update_view.c update_host.c update_apply.c update_plan.c \
+               update_manifest.c update_zip.c update_hash.c
 
 OBJS := $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) \
         $(addprefix $(OUT)/port/,$(PORT_SRCS:.c=.o)) \
+        $(addprefix $(OUT)/zlib/,$(ZLIB_SRCS:.c=.o)) \
+        $(addprefix $(OUT)/update/,$(UPDATE_SRCS:.c=.o) sd_fs_posix.o sd_fs_file.o) \
         $(OUT)/host_sim.o $(OUT)/live.o
 
-all: $(OUT)/bmadam_sim
+all: $(OUT)/bmadam_sim $(OUT)/drives_test
+
+$(OUT)/drives_test: drives_test.c $(ROOT)/src/port/machine.c $(PORT_HEADERS) \
+                    $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o))
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port \
+	      -I $(ADAMCORE)/include -I $(ADAMCORE)/src -Wall -Wno-unused-function -o $@ $< \
+	      $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) -lm
 
 $(OUT)/bmadam_sim: $(OBJS)
 	$(CC) -o $@ $(OBJS) -lm -lpthread
@@ -35,7 +50,26 @@ $(OUT)/port/%.o: $(ROOT)/src/port/%.c $(PORT_HEADERS) $(wildcard $(ADAMCORE)/inc
 	$(CC) $(CFLAGS) -std=gnu11 -I $(ROOT)/src/port -I $(ADAMCORE)/include -I $(ADAMCORE)/src \
 	      -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -c -o $@ $<
 
-$(OUT)/host_sim.o: host_sim.c live.h $(ROOT)/src/host.h
+$(OUT)/zlib/%.o: $(ZLIB)/%.c
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) $(ZLIB_CFLAGS) -c -o $@ $<
+
+UPDATE_HEADERS := $(wildcard $(ROOT)/src/update/*.h) $(ROOT)/src/sdcard/sd_fs.h \
+                  $(ROOT)/src/host.h $(ROOT)/src/port/bmadam.h
+$(OUT)/update/%.o: $(ROOT)/src/update/%.c $(UPDATE_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -std=gnu11 -I $(ZLIB) -Wall -Wextra -c -o $@ $<
+
+$(OUT)/update/sd_fs_posix.o: $(ROOT)/tools/sdcard/sd_fs_posix.c $(UPDATE_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Wall -Wextra -c -o $@ $<
+
+$(OUT)/update/sd_fs_file.o: $(ROOT)/src/sdcard/sd_fs_file.c $(UPDATE_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Wall -Wextra -c -o $@ $<
+
+$(OUT)/host_sim.o: host_sim.c live.h $(ROOT)/src/host.h $(ROOT)/src/port/screen_capture.h \
+                     $(ROOT)/src/port/web_media.h $(ROOT)/src/port/profiles.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -c -o $@ $<
 

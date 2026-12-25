@@ -59,10 +59,15 @@ See [Networking and the web UI](USER_GUIDE.md#networking-and-the-web-ui).
 
 ## Upgrading
 
-Copy the new release's files over the old ones, except for files you have
-changed: `config.txt` and `cmdline.txt` if you edited them. Your settings
-(`bmadam.cfg`, `wpa_supplicant.conf`), your ROMs, disk images, data
-packs and cartridges are not in the release zip and stay as they are.
+A BMAdam with the updater (0.2.0 or later) installs a release zip itself,
+from the web UI's Update page or copied to the card as
+`bmadam-update.zip`. It asks before it replaces anything, keeps the files
+you changed and backs up the rest: see [UPDATER.md](UPDATER.md).
+
+By hand, or from an older version: copy the new release's files over the
+old ones, except for files you have changed: `config.txt` and
+`cmdline.txt` if you edited them. Your settings (`bmadam.cfg`,
+`wpa_supplicant.conf`), your profiles, ROMs, disk images, data packs and cartridges are not in the release zip and stay as they are.
 
 With networking on, a new kernel (`kernel_2712.img` for a Pi 5, 500 or
 500+, `kernel8-rpi4.img` for a Pi 4 or 400, `kernel8-32.img` for a Pi 3 or

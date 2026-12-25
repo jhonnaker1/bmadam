@@ -45,6 +45,8 @@
 #include <string.h>
 
 #include "../host.h"
+#include "../port/profiles.h"
+#include "../port/web_media.h"
 #include "../sdcard/sd_fs.h"
 
 // Implemented in src/vice_network.cpp.
@@ -574,8 +576,8 @@ int ListEntry(void *ctx, const sd_info *info) {
 
   r->Write("{\"name\":");
   JsonString(r, info->name);
-  r->Printf(",\"size\":%lu,\"dir\":%s,\"mtime\":\"",
-            (unsigned long) info->size, info->is_dir ? "true" : "false");
+  r->Printf(",\"size\":%llu,\"dir\":%s,\"mtime\":\"",
+            (unsigned long long) info->size, info->is_dir ? "true" : "false");
   WriteDateTime(r, &info->mtime);
   r->Write("\"");
   char child[560];
@@ -700,7 +702,7 @@ void WebUiFsDownload(CSocket *socket, const char *query) {
     webhttp::SendText(socket, 404, "Not Found", "cannot open file\n");
     return;
   }
-  uint32_t size = sd_size(file);
+  uint64_t size = sd_size(file);
 
   const char *base = clean;
   for (const char *p = clean; *p != '\0'; p++) {
@@ -726,12 +728,12 @@ void WebUiFsDownload(CSocket *socket, const char *query) {
   int hn = snprintf(header, sizeof(header),
                     "HTTP/1.1 200 OK\r\n"
                     "Content-Type: application/octet-stream\r\n"
-                    "Content-Length: %lu\r\n"
+                    "Content-Length: %llu\r\n"
                     "Content-Disposition: attachment; filename=\"%s\"\r\n"
                     "Connection: close\r\n"
                     "Cache-Control: no-store\r\n"
                     "\r\n",
-                    (unsigned long) size, safe_name);
+                    (unsigned long long) size, safe_name);
   if (hn <= 0 || (unsigned) hn >= sizeof(header) ||
       !webhttp::SendAll(socket, header, (unsigned) hn)) {
     sd_close(file);
@@ -1062,6 +1064,209 @@ void WebUiFsRename(CSocket *socket, const char *query) {
                         (unsigned) strlen(ok));
 }
 
+// ---- drives and the cartridge slot ----
+
+namespace {
+
+// CLEAN with its volume ("SD:/disks/x.dsk", "USB:/disks/x.dsk"), for the
+// emulator core, which opens it through stdio. False if it is too long.
+boolean VolumePath(const char *clean, char *out, unsigned size) {
+  int n = clean[0] == '/'
+              ? snprintf(out, size, "%s:%s", circle_get_disk_volume(), clean)
+              : snprintf(out, size, "%s", clean);
+  return n > 0 && (unsigned) n < size;
+}
+
+// "slot=1" (disk drive 1) to "slot=6" (the cartridge) in QUERY: 0 to 5, or
+// -1 (answered).
+int MediaSlot(CSocket *socket, const char *query) {
+  char slot[4];
+  if (webhttp::QueryParam(query, "slot", slot, sizeof(slot)) &&
+      slot[0] >= '1' && slot[0] < '1' + BMADAM_MEDIA_SLOTS && slot[1] == '\0') {
+    return slot[0] - '1';
+  }
+  webhttp::SendText(socket, 400, "Bad Request", "slot must be 1 to 6\n");
+  return -1;
+}
+
+// Has the emulator put PATH ("": nothing) in SLOT, and answers with what
+// came of it.
+void ChangeMedia(CSocket *socket, int slot, const char *path) {
+  if (!bmadam_request_media(slot, path)) {
+    webhttp::SendText(socket, 409, "Conflict", "another change is being made\n");
+    return;
+  }
+  const u64 start = CTimer::GetClockTicks64();
+  bmadam_media_result result;
+  do {
+    bool timeout = CTimer::GetClockTicks64() - start >= 10 * CLOCKHZ;
+    result = bmadam_media_request_result(timeout);
+    if (result == BMADAM_MEDIA_PENDING) {
+      CScheduler::Get()->MsSleep(20);
+    }
+  } while (result == BMADAM_MEDIA_PENDING);
+
+  switch (result) {
+  case BMADAM_MEDIA_DONE: {
+    const char *ok = "{\"ok\":true}";
+    webhttp::SendResponse(socket, 200, "OK", "application/json", ok,
+                          (unsigned) strlen(ok));
+    break;
+  }
+  case BMADAM_MEDIA_WRONG_KIND:
+    webhttp::SendText(socket, 400, "Bad Request", "that file doesn't go in there\n");
+    break;
+  case BMADAM_MEDIA_NO_DRIVE:
+    webhttp::SendText(socket, 422, "Unprocessable Content",
+                      "a ColecoVision has no drives (or nothing is running)\n");
+    break;
+  case BMADAM_MEDIA_UPDATING:
+    webhttp::SendText(socket, 409, "Conflict",
+                      "an update is waiting on the screen; the ADAM hasn't started\n");
+    break;
+  case BMADAM_MEDIA_TIMED_OUT:
+    webhttp::SendText(socket, 504, "Gateway Timeout", "the emulator didn't answer\n");
+    break;
+  default:
+    webhttp::SendText(socket, 422, "Unprocessable Content",
+                      "cannot read that file\n");
+    break;
+  }
+}
+
+}  // namespace
+
+void WebUiMedia(CSocket *socket) {
+  const char *disk = circle_get_disk_volume();
+  CChunkedResponse r(socket, 200, "OK", "application/json");
+  r.Write("{\"media\":[");
+  for (int i = 0; i < BMADAM_MEDIA_SLOTS; i++) {
+    char path[BMADAM_MEDIA_PATH_MAX];
+    int connected = bmadam_media_status(i, path);
+    // The volume is told apart from the path; the card's isn't always there.
+    char *in_volume = strchr(path, ':');
+    r.Printf("%s{\"slot\":\"%c\",\"connected\":%s,\"vol\":", i == 0 ? "" : ",",
+             '1' + i, connected ? "true" : "false");
+    if (in_volume != 0) {
+      *in_volume++ = '\0';
+      JsonString(&r, path);
+    } else {
+      in_volume = path;
+      JsonString(&r, disk);
+    }
+    r.Write(",\"path\":");
+    JsonString(&r, in_volume);
+    r.Write("}");
+  }
+  r.Write("]}");
+  r.Finish();
+}
+
+void WebUiMediaInsert(CSocket *socket, const char *query) {
+  int slot = MediaSlot(socket, query);
+  char clean[560];
+  if (slot < 0 || ResolveTarget(socket, query, clean, sizeof(clean), TRUE) != 0) {
+    return;
+  }
+  sd_info info;
+  if (sd_stat_info(clean, &info) != SD_OK || info.is_dir) {
+    webhttp::SendText(socket, 404, "Not Found", "no such file\n");
+    return;
+  }
+  char volume_path[600];
+  if (!VolumePath(clean, volume_path, sizeof(volume_path))) {
+    webhttp::SendText(socket, 400, "Bad Request", "path too long\n");
+    return;
+  }
+  ChangeMedia(socket, slot, volume_path);
+}
+
+void WebUiMediaEject(CSocket *socket, const char *query) {
+  int slot = MediaSlot(socket, query);
+  if (slot >= 0) {
+    ChangeMedia(socket, slot, "");
+  }
+}
+
+// ---- profiles ----
+
+namespace {
+
+// Has the emulator do JOB and waits for it; the answer is in *TEXT until
+// bmadam_profile_release(). Returns the HTTP status, or 0 (answered).
+int DoProfileJob(CSocket *socket, bmadam_profile_job job, const char *a,
+                 const char *b, const char **text) {
+  if (!bmadam_profile_request(job, a, b)) {
+    webhttp::SendText(socket, 409, "Conflict", "the profiles are being changed\n");
+    return 0;
+  }
+  const u64 start = CTimer::GetClockTicks64();
+  int status;
+  while ((status = bmadam_profile_result(text, FALSE)) == 0) {
+    if (CTimer::GetClockTicks64() - start >= 10 * CLOCKHZ) {
+      status = bmadam_profile_result(text, TRUE);
+      break;
+    }
+    CScheduler::Get()->MsSleep(20);
+  }
+  if (status == 504) {
+    webhttp::SendText(socket, 504, "Gateway Timeout", *text);
+    return 0;
+  }
+  return status;
+}
+
+}  // namespace
+
+void WebUiProfiles(CSocket *socket) {
+  const char *text;
+  if (DoProfileJob(socket, PROFILE_JOB_LIST, "", "", &text) == 0) {
+    return;
+  }
+  // JSON already; only the file names' characters have to be translated.
+  CChunkedResponse r(socket, 200, "OK", "application/json");
+  for (const unsigned char *p = (const unsigned char *) text; *p != '\0'; p++) {
+    EmitUtf8(&r, *p < 0x80 ? *p : kCp850High[*p - 0x80]);
+  }
+  r.Finish();
+  bmadam_profile_release();
+}
+
+void WebUiProfileChange(CSocket *socket, const char *what, const char *query) {
+  char id[80] = "", name[80] = "";
+  bmadam_profile_job job;
+  boolean valid;
+  if (strcmp(what, "create") == 0) {
+    job = PROFILE_JOB_CREATE;
+    valid = webhttp::QueryParam(query, "name", name, sizeof(name));
+  } else {
+    valid = webhttp::QueryParam(query, "id", id, sizeof(id));
+    if (strcmp(what, "switch") == 0) {
+      job = PROFILE_JOB_SWITCH;
+    } else if (strcmp(what, "delete") == 0) {
+      job = PROFILE_JOB_DELETE;
+    } else if (strcmp(what, "rename") == 0) {
+      job = PROFILE_JOB_RENAME;
+      valid = valid && webhttp::QueryParam(query, "name", name, sizeof(name));
+    } else {
+      webhttp::SendText(socket, 404, "Not Found", "not found\n");
+      return;
+    }
+  }
+  if (!valid) {
+    webhttp::SendText(socket, 400, "Bad Request", "missing or too long id or name\n");
+    return;
+  }
+  const char *text;
+  int status = DoProfileJob(socket, job, job == PROFILE_JOB_CREATE ? name : id,
+                            job == PROFILE_JOB_RENAME ? name : "", &text);
+  if (status == 0) {
+    return;
+  }
+  webhttp::SendText(socket, status, status == 200 ? "OK" : "Conflict", text);
+  bmadam_profile_release();
+}
+
 // ---- autostart ----
 
 void WebUiFsAutostart(CSocket *socket, const char *query) {
@@ -1081,14 +1286,8 @@ void WebUiFsAutostart(CSocket *socket, const char *query) {
     return;
   }
 
-  // Runs later on the emulator core, through stdio, so it gets the path
-  // with its volume ("SD:/disks/x.po", "USB:/disks/x.po").
   char volume_path[600];
-  if ((unsigned) (clean[0] == '/'
-                      ? snprintf(volume_path, sizeof(volume_path), "%s:%s",
-                                 circle_get_disk_volume(), clean)
-                      : snprintf(volume_path, sizeof(volume_path), "%s", clean)) >=
-      sizeof(volume_path)) {
+  if (!VolumePath(clean, volume_path, sizeof(volume_path))) {
     webhttp::SendText(socket, 400, "Bad Request", "path too long\n");
     return;
   }

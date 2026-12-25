@@ -50,6 +50,7 @@
   --tms-yellow: #d4c154;
   --tms-magenta: #c95bba;
   --tms-white: #eeeeee;
+  --tms-ink: #0a0b0c;
   --gold: var(--tms-cyan);
   --gold-hi: #9df6fb;
   --gold-lo: #1fb3bd;
@@ -366,15 +367,48 @@ a:hover { text-decoration: underline; }
 .tile-s { font-size: 12px; line-height: 1.3; opacity: 0.8; text-wrap: balance; }
 /* Green like a green screen monitor, orange from the rainbow logo, red
    for switching off */
-.tile-blue, .tile-purple { --cap: var(--st-green); --legend: var(--st-ink); }
-.tile-pink { --cap: var(--st-red); --legend: var(--cream); }
-.tile-red { --cap: var(--st-red); --legend: var(--cream); }
+.tile-blue, .tile-purple { --cap: var(--tms-green); --legend: var(--tms-ink); }
+.tile-pink { --cap: var(--tms-red); --legend: var(--cream); }
+.tile-red { --cap: var(--tms-red); --legend: var(--cream); }
 .tile-amber { --cap: var(--key-hi); --legend: var(--cream); }
 /* No empty gap under the tiles until there is a message to show. */
 .qa-card .msg:empty { display: none; }
 
 .msg { color: var(--muted); min-height: 1.3em; margin: 12px 0 0; font-size: 13px; }
 .msg.err { color: var(--red); }
+
+/* ---------- disk drives ---------- */
+
+/* One row each: drive, disk (or empty) and a button. */
+.drives { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 14px; align-items: center; min-height: 28px; }
+.drives .unit { color: var(--muted); font-family: var(--mono); }
+.drives .img { min-width: 0; overflow-wrap: anywhere; }
+.drives .img.empty { color: var(--dim); }
+.drives .btn { padding: 3px 10px; font-size: 12.5px; }
+#disk-card .fb-note { margin: 12px 0 0; }
+#disk-msg:empty { display: none; }
+
+/* ---------- profiles ---------- */
+
+.pf-about { flex: 1; min-width: 200px; color: var(--dim); font-size: 12.5px; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.pf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.pf-card.running { border-color: var(--green); }
+.pf-card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.pf-running { color: var(--green); font-size: 12.5px; }
+.pf-card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 12.5px; }
+.pf-card dt { color: var(--dim); }
+.pf-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pf-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 
 /* ---------- files ---------- */
 
@@ -403,6 +437,95 @@ a:hover { text-decoration: underline; }
 
 /* the table keeps its natural width; on a narrow screen it scrolls instead of widening the page */
 .fb-scroll { overflow-x: auto; }
+#capture-refresh { margin-left: auto; }
+.capture-view-toggle { display: inline-flex; }
+.capture-view-toggle .btn { padding: 6px 9px; }
+.capture-view-toggle .btn:first-child { border-radius: 7px 0 0 7px; }
+.capture-view-toggle .btn:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.capture-view-toggle .btn[aria-pressed="true"] {
+  background: var(--grad);
+  color: var(--key);
+}
+.capture-view-toggle .btn:focus-visible { position: relative; z-index: 1; }
+.capture-view-toggle svg { display: block; width: 16px; height: 16px; }
+#capture-pages { justify-content: center; margin: 16px 0 0; }
+#capture-pages[hidden] { display: none; }
+.capture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.capture-grid li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.capture-thumbnail {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.capture-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  background: var(--bg);
+  image-rendering: pixelated;
+}
+.capture-grid time { color: var(--muted); font-size: 12.5px; }
+.capture-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.capture-card-actions a { text-decoration: none; }
+.capture-delete { color: var(--red); }
+#capture-preview {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(880px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  color: var(--fg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#capture-preview::backdrop { background: rgba(0, 0, 0, 0.65); }
+#capture-preview-name { display: block; overflow-wrap: anywhere; text-transform: none; }
+#capture-preview-status:empty { display: none; }
+#capture-image {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#capture-image[hidden] { display: none; }
+.capture-preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.capture-preview-actions a { text-decoration: none; }
+.capture-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--gold);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.capture-name:hover { text-decoration: underline; }
 .fb-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .fb-table th {
   text-align: left;
@@ -429,6 +552,7 @@ a:hover { text-decoration: underline; }
 .fb-sort-h::after { content: attr(data-arrow); margin-left: 4px; font-size: 9px; }
 /* The phone's sort choice; on a wider screen the column headers do it. */
 .fb-sort-pick { display: none; }
+.fb-sort-pick.capture-sort-visible { display: inline-block; }
 .fb-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-soft); }
 .fb-table tr:hover td { background: rgba(200, 255, 200, 0.035); }
 .col-size { text-align: right; white-space: nowrap; }
@@ -544,10 +668,47 @@ body.modal-open { overflow: hidden; }
 .ed-foot .ed-msg { flex: 1; margin: 0; min-width: 160px; }
 .ed-btns { display: flex; gap: 8px; margin-left: auto; }
 
-.btn-primary { background: var(--grad); color: var(--st-ink); font-weight: 700; }
+.btn-primary { background: var(--grad); color: var(--tms-ink); font-weight: 700; }
 .btn-primary:hover { border-color: rgba(0, 0, 0, 0.5); filter: brightness(1.08); }
-.btn-reboot { background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 50%), var(--st-red); color: var(--cream); font-weight: 700; }
+.btn-reboot { background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 50%), var(--tms-red); color: var(--cream); font-weight: 700; }
 .btn-reboot:hover { border-color: rgba(0, 0, 0, 0.5); filter: brightness(1.08); }
+
+.btn-danger {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 50%), var(--red);
+  color: var(--cream);
+  font-weight: 700;
+}
+.btn-danger:hover { border-color: rgba(0, 0, 0, 0.5); filter: brightness(1.08); }
+
+/* ---------- pop-ups (popup-dialog.js) ---------- */
+
+/* Every question the web UI asks: in the middle of the window. */
+.popup {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100% - 24px));
+  height: fit-content;
+  max-height: calc(100% - 24px);
+  color: var(--fg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.popup::backdrop { background: rgba(0, 0, 0, 0.65); }
+.popup h2 { display: block; overflow-wrap: anywhere; text-transform: none; }
+.popup-text p { margin: 0 0 8px; color: var(--muted); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+.popup-text[hidden], .popup-field[hidden] { display: none; }
+.popup-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
+.popup-field input {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.popup-field input:focus { outline: none; border-color: var(--gold); }
+.popup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 /* ---------- footer ---------- */
 
@@ -607,8 +768,8 @@ body.modal-open { overflow: hidden; }
   font-family: var(--mono);
   font-weight: 800;
   text-transform: uppercase;
-  color: var(--st-ink);
-  background: var(--st-white);
+  color: var(--tms-ink);
+  background: var(--tms-white);
   display: inline-block;
   padding: 0.12em 0.4em;
   border-radius: 3px;

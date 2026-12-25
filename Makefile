@@ -26,19 +26,37 @@ BMADAM_GIT ?= $(shell tools/version.sh --git)
 ADAMCORE_VERSION := $(shell git -C third_party/adamcore rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 include src/port/adamcore.mk
+# zlib: release zips.
+include src/port/zlib.mk
 
 BUILD := build
 ADAMCORE_OBJS := $(addprefix $(BUILD)/adamcore/,$(ADAMCORE_SRCS:.c=.o))
 ADAMCORE_LIB := $(BUILD)/libadamcore.a
+ZLIB := third_party/zlib
+ZLIB_OBJS := $(addprefix $(BUILD)/zlib/,$(ZLIB_SRCS:.c=.o))
+ZLIB_LIB := $(BUILD)/libz.a
 
 OBJS = src/main.o src/kernel.o src/logging.o src/options.o \
        src/port/platform.o src/port/menu.o src/port/osd.o \
        src/port/fswrap.o src/port/usbsticks.o src/port/posix_extra.o \
+       src/port/profiles.o \
        $(addprefix src/port/,$(ADAMCORE_PORT_SRCS:.c=.o)) \
        src/network.o src/network_time_sync.o \
        src/webui/webui.o src/webui/webui_http.o src/webui/webui_fs.o \
        src/webui/webui_machine.o src/webui/webui_assets.o \
        src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o
+
+# The updater (src/update/) is built in when updater.cfg says updater = on
+# or kernel_only; otherwise a stub whose two entry points do nothing (see
+# docs/BUILDING.md).
+UPDATER_KERNEL := $(shell python3 tools/update/updater_cfg.py kernel 2>/dev/null)
+ifeq ($(UPDATER_KERNEL),yes)
+OBJS += src/update/update_boot.o src/update/update_view.o src/update/update_host.o \
+        src/update/update_apply.o src/update/update_plan.o src/update/update_manifest.o \
+        src/update/update_zip.o src/update/update_hash.o
+else
+OBJS += src/update/update_stub.o
+endif
 
 # Display and sound. The Pi 2 and 3 use the VideoCore through VCHIQ
 # (dispmanx, from BMC64); the Pi 4 and 5 use Circle's framebuffer and HDMI
@@ -98,13 +116,29 @@ $(ADAMCORE_LIB): $(ADAMCORE_OBJS)
 # The port's files see adamcore's headers.
 src/port/%.o src/port/%.d: CFLAGS += -I $(ADAMCORE)/include -I $(ADAMCORE)/src
 
-# The web UI's pages are compiled in. Regenerate them when they change.
+# zlib, likewise, for the updater.
+$(ZLIB_OBJS): $(BUILD)/zlib/%.o: $(ZLIB)/%.c
+	@mkdir -p $(dir $@)
+	@echo "  CC    $<"
+	@$(CC) $(CFLAGS) $(ZLIB_CFLAGS) -c -o $@ $<
+
+$(ZLIB_LIB): $(ZLIB_OBJS)
+	@echo "  AR    $@"
+	@rm -f $@
+	@$(AR) cr $@ $(ZLIB_OBJS)
+
+src/update/%.o src/update/%.d: CFLAGS += -std=gnu11 -I $(ZLIB)
+
+# The web UI's pages are compiled in. Regenerate them when they change, or
+# when the Update page's settings (updater.cfg) or its list of official
+# releases (release/release_digests.txt) do.
 WEBUI_ASSETS = $(shell find src/webui/assets -type f)
-src/webui/webui_assets.c: $(WEBUI_ASSETS) tools/gen_webui_assets.py
+src/webui/webui_assets.c: $(WEBUI_ASSETS) tools/gen_webui_assets.py \
+                          release/release_digests.txt $(wildcard updater.cfg)
 	@echo "  GEN   $@"
 	@python3 tools/gen_webui_assets.py
 
-$(TARGET).img: $(ADAMCORE_LIB)
+$(TARGET).img: $(ADAMCORE_LIB) $(ZLIB_LIB)
 
 ifneq ($(filter 4 5,$(RASPPI)),)
 VIDEOCORE_LIBS :=
@@ -118,7 +152,7 @@ VIDEOCORE_LIBS := \
 	$(CIRCLEHOME)/addon/linux/liblinuxemu.a
 endif
 
-LIBS := $(ADAMCORE_LIB) \
+LIBS := $(ADAMCORE_LIB) $(ZLIB_LIB) \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \
@@ -139,7 +173,7 @@ EXTRACLEAN += $(OBJS) src/*.o src/port/*.d src/*.d src/webui/*.d src/sdcard/*.d 
               src/av/*.o src/av/*.d src/kms/common/*.o src/kms/common/*.d \
               src/kms/pi4/*.o src/kms/pi4/*.d \
               src/kms/pi5/*.o src/kms/pi5/*.d src/v3d/*.o src/v3d/*.d \
-              src/pi45/*.o src/pi45/*.d
+              src/pi45/*.o src/pi45/*.d src/update/*.o src/update/*.d
 .PHONY: distclean
 
 distclean: clean

@@ -87,4 +87,29 @@ void WebUiFsRename(CSocket *socket, const char *query);
 // machine restarted. Answers 202 once queued; the outcome isn't reported.
 void WebUiFsAutostart(CSocket *socket, const char *query);
 
+// GET /api/media  -> {"media":[{"slot":"1","connected":true,
+// "vol":"SD","path":"/disks/x.dsk"},...]}: disk drives 1 to 4, 5 the data
+// drive and 6 the cartridge slot; an empty path for an empty one.
+void WebUiMedia(CSocket *socket);
+
+// POST /api/media/insert?slot=1&vol=SD&path=/disks/x.dsk  -> put a disk, data
+// pack or cartridge in, and POST /api/media/eject?slot=1  -> take it out; the
+// ADAM goes on running (a cartridge starts when it goes in, and the machine
+// is switched off and on when it comes out). A disk in another drive is
+// moved. Answers once it is done: 422 if it can't be read (what was there
+// stays in).
+void WebUiMediaInsert(CSocket *socket, const char *query);
+void WebUiMediaEject(CSocket *socket, const char *query);
+
+// GET /api/profiles  -> {"running":"main","message":"","profiles":[{"id":"main",
+// "name":"Main","machine":"Coleco ADAM",
+// "media":[{"drive":"Drive 1","image":"x.dsk"},...]},...]}
+void WebUiProfiles(CSocket *socket);
+
+// POST /api/profiles/switch?id=x, .../create?name=X, .../rename?id=x&name=X
+// and .../delete?id=x (WHAT is the last part). A switch starts the machine again,
+// and a new profile is the one running from then on. Answers once it is
+// done: 409 with the reason if it can't be.
+void WebUiProfileChange(CSocket *socket, const char *what, const char *query);
+
 #endif

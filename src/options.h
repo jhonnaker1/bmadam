@@ -32,7 +32,7 @@
 #define OPTIONS_MAX 32
 #define SETTINGS_MAX 48
 #define SETTING_NAME_MAX 24
-#define SETTING_VALUE_MAX 72
+#define SETTING_VALUE_MAX 256  // a long path to a disk image fits
 
 class Options {
 public:
