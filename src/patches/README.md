@@ -39,7 +39,3 @@ library), reset first in the same way. From BMNeXT.
 | `newlib_fread_patch.diff` | `fread()` of more than the file's buffer (1 KB) reads straight into the caller's memory, in one read, instead of through the buffer 1 KB at a time, each a read of the card: a cartridge, which is read whole. From BMAmiga. |
 | `newlib_file_times_patch.diff` | File times: `stat()` and `fstat()` give a file's date (it was 0, 1970), and `utimes()` and `utimensat()` set it (they were stubs). For the dates of the updater's files. circle-newlib's own change (PR #3 and the fixes after it, up to 0bbfca780), with the few lines `libgloss/Makefile.in` needs instead of its regenerated build files; it can go when circle-newlib is updated. From BMAtariST. |
 | `newlib_seek64_patch.diff` | 64-bit file positions in `lseek()` (`CGlueIO::LSeek()` and `_lseek()` took and gave an `int`, so a hard disk image's data past 2 GB couldn't be reached though FAT32's files go to 4 GB). A position past what FatFs can hold is `EOVERFLOW`, not wrapped round. From BMAmiga. |
-
-adamcore is patched by `apply_adamcore_patches.sh` whenever the kernel or the PC simulator is built (see `docs/UPDATING.md`):
-
-- `adamcore_second_tape_patch.diff`: AdamNet's node 8 can have two data pack drives, and the DCB's secondary device ID says which one is meant. adamcore's host-served drives ignored it, so a program asking for the second drive read, and wrote, the data pack in the first. The host is now asked for device 18h; BMAdam has one data pack drive, so the second is reported missing.

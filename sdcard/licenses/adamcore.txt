@@ -15,6 +15,5 @@ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
 more details.
 
 The GNU General Public License version 3 is LICENSE.txt in the root of the
-card, the same licence as BMAdam's. BMAdam changes how adamcore
-answers for the second data pack drive
-(src/patches/adamcore_second_tape_patch.diff in BMAdam's source).
+card, the same licence as BMAdam's. BMAdam uses adamcore
+unchanged.

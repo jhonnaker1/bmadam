@@ -229,7 +229,7 @@ release), and boot.
 | `src/port/usbsticks.c`       | USB sticks in the menu's file browser; pulling one out takes its disks out |
 | `src/port/posix_extra.c`     | `access()`, `chmod()`, `umask()` for newlib |
 | `src/port/adamcore.mk`, `adamcore_net.c` | Which adamcore sources are built, and how; its network calls |
-| `src/patches/`               | Changes applied to Circle and circle-newlib by `make_all.sh`, and to adamcore by every build |
+| `src/patches/`               | Changes applied to Circle and circle-newlib by `make_all.sh` |
 | `src/pi45/`                  | Pi 5 fan control and power button           |
 | `sdcard/`                    | Files for the SD card                       |
 | `third_party/adamcore`       | adamcore (submodule)                        |

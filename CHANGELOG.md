@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-- adamcore c129ac4: BMAdam's four changes to it (the disk and data pack
+- adamcore d11f098: BMAdam's four changes to it (the disk and data pack
   drives, the empty keyboard, the control ports, the Super Game Module on
   an ADAM) are now part of adamcore, thanks to Thomas Cherryhomes, so
-  BMAdam no longer patches it for them. Nothing works differently
+  BMAdam no longer patches it. Nothing works differently
 - A program that asks for the second data pack drive is told there is none.
-  It got the data pack in the one drive, and would have saved over it (a small
-  patch to adamcore)
+  It got the data pack in the one drive, and would have saved over it. Also
+  in adamcore now
 - Control with 2, 6, `]`, `\`, `^` and Delete sends the codes in the table
   of Coleco's ADAM Technical Reference Manual
 

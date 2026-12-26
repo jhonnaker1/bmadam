@@ -2,10 +2,8 @@
 # adamcore.mk - the adamcore sources BMAdam builds.
 #
 # adamcore (Thomas Cherryhomes's Coleco ADAM / ColecoVision emulator core)
-# is the third_party/adamcore submodule, with BMAdam's patch
-# (src/patches/adamcore_second_tape_patch.diff), which
-# src/patches/apply_adamcore_patches.sh applies when this is read. The list
-# is adamcore's own adamcore-sources.cmake, without its POSIX and Windows
+# is the third_party/adamcore submodule, built as it is. The list is
+# adamcore's own adamcore-sources.cmake, without its POSIX and Windows
 # network code (net_posix.c, net_win32.c): in their place
 # src/port/adamcore_net.c has it use the Pi's network.
 #
@@ -15,11 +13,6 @@
 
 ADAMCORE_ROOT ?= .
 ADAMCORE := $(ADAMCORE_ROOT)/third_party/adamcore
-
-ADAMCORE_PATCHED := $(shell sh $(ADAMCORE_ROOT)/src/patches/apply_adamcore_patches.sh >&2 && echo yes)
-ifneq ($(ADAMCORE_PATCHED),yes)
-$(error adamcore's patches don't apply: see docs/UPDATING.md)
-endif
 
 ADAMCORE_SRCS = \
 	adamnet.c \
