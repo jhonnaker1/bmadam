@@ -29,7 +29,11 @@ OBJS := $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) \
         $(addprefix $(OUT)/update/,$(UPDATE_SRCS:.c=.o) sd_fs_posix.o sd_fs_file.o) \
         $(OUT)/host_sim.o $(OUT)/live.o
 
-all: $(OUT)/bmadam_sim $(OUT)/drives_test
+all: $(OUT)/bmadam_sim $(OUT)/drives_test $(OUT)/keymap_test
+
+$(OUT)/keymap_test: keymap_test.c $(ROOT)/src/port/keymap.c $(PORT_HEADERS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -Wall -o $@ $<
 
 $(OUT)/drives_test: drives_test.c $(ROOT)/src/port/machine.c $(PORT_HEADERS) \
                     $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o))

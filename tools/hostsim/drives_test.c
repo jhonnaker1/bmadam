@@ -76,9 +76,23 @@ static void image(const char *path, int drive, int node, int blocks, int interle
 	memset(file, 0, sizeof file);
 }
 
+/* A second data pack drive isn't there, whatever is in the first. */
+static void second_tape(const char *path)
+{
+	uint8_t block[1024] = {0};
+	adam_media_insert(ADAM_TAPE_DRIVE, path);
+	check(drive_status(NULL, 8) == ADAMCORE_BLOCK_OK
+	      && drive_status(NULL, ADAMCORE_BLOCK_TAPE2) == ADAMCORE_BLOCK_NO_DRIVE
+	      && drive_read(NULL, ADAMCORE_BLOCK_TAPE2, 1, block) == ADAMCORE_BLOCK_NO_DRIVE
+	      && drive_write(NULL, ADAMCORE_BLOCK_TAPE2, 1, block) == ADAMCORE_BLOCK_NO_DRIVE,
+	      "no second data pack drive");
+	adam_media_insert(ADAM_TAPE_DRIVE, NULL);
+}
+
 int main(void)
 {
 	image("test.dsk", 0, 4, 160, TRUE);
 	image("test.ddp", ADAM_TAPE_DRIVE, 8, 256, FALSE);
+	second_tape("test.ddp");
 	return failed != 0;
 }

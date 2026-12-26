@@ -171,7 +171,7 @@ table in Coleco's ADAM Technical Reference Manual):
 | Caps Lock            | LOCK (capitals)                          |
 | The arrow keys       | The arrows (two at once go diagonally; with Ctrl or Home as on the ADAM) |
 | Shift                | SHIFT (with the keys above too)          |
-| Ctrl                 | CONTROL                                  |
+| Ctrl                 | CONTROL (also with 2, 6, `[`, `]`, `\`, `^` and Delete, as in Coleco's table) |
 | F11                  | Not the ADAM's: switches the keyboard to hand controller 1 and back |
 | F12                  | BMAdam's menu                            |
 

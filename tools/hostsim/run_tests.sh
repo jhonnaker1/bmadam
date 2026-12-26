@@ -183,6 +183,12 @@ else
     fail drives "see out/drives/log.txt"
 fi
 
+echo "The keyboard's codes (keymap_test.c)"
+mkdir -p "$OUT/keymap"
+"$HERE/build/keymap_test" > "$OUT/keymap/log.txt" 2>&1 ||
+    fail keymap "see out/keymap/log.txt"
+cat "$OUT/keymap/log.txt"
+
 echo "Sound at 44.1 and 48 kHz"
 for rate in 44100 48000; do
     BMADAM_SIM_RATE=$rate run sound$rate 60 "" "1000 audio\n1001 quit\n" "${BMADAM_ROMS:-}"

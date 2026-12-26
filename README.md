@@ -164,7 +164,7 @@ src/port/roms.c            The ROMs on the card
 src/port/menu.c, osd.c     The menu
 src/port/usbsticks.c       USB sticks in the menu's file browser (with fswrap.c)
 src/port/adamcore.mk       adamcore's source list
-src/patches/               Changes to Circle and newlib
+src/patches/               Changes to Circle, newlib and adamcore
 third_party/adamcore       adamcore (submodule)
 third_party/circle-stdlib  Circle and newlib (submodule)
 src/av/, src/v3d/, src/kms Shared Pi 4/5 video, GPU and display drivers

@@ -99,8 +99,8 @@ CPPFLAGS += $(VERSION_DEFINES)
 
 src/port/%.o src/port/%.d: CFLAGS += -std=gnu11
 
-# adamcore: compiled into build/ so the submodule stays as it is, with
-# its own options (adamcore.mk). A static pattern rule:
+# adamcore: compiled into build/ so the submodule stays as it is (but for
+# its patch), with its own options (adamcore.mk). A static pattern rule:
 # Circle's own %.o: %.c (Rules.mk) would otherwise be tried first (make
 # 3.81, macOS's, takes the first rule that matches).
 $(ADAMCORE_OBJS): $(BUILD)/adamcore/%.o: $(ADAMCORE)/src/%.c

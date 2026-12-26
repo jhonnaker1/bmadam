@@ -161,6 +161,7 @@ static struct drive {
 
 static double last_access;
 
+/* The second data pack drive, which adamcore asks for as 18H, isn't there. */
 static int node_drive(int node)
 {
 	return node >= 4 && node <= 8 ? node - 4 : -1;
