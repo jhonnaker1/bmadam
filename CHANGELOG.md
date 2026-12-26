@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- adamcore c129ac4: BMAdam's four changes to it (the disk and data pack
+  drives, the empty keyboard, the control ports, the Super Game Module on
+  an ADAM) are now part of adamcore, thanks to Thomas Cherryhomes, so
+  BMAdam no longer patches it. Nothing works differently
+
 ## 0.2.0 – 2026-12-25
 
 - Profiles: more than one ADAM or ColecoVision on the card, each with its

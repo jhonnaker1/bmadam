@@ -39,10 +39,3 @@ library), reset first in the same way. From BMNeXT.
 | `newlib_fread_patch.diff` | `fread()` of more than the file's buffer (1 KB) reads straight into the caller's memory, in one read, instead of through the buffer 1 KB at a time, each a read of the card: a cartridge, which is read whole. From BMAmiga. |
 | `newlib_file_times_patch.diff` | File times: `stat()` and `fstat()` give a file's date (it was 0, 1970), and `utimes()` and `utimensat()` set it (they were stubs). For the dates of the updater's files. circle-newlib's own change (PR #3 and the fixes after it, up to 0bbfca780), with the few lines `libgloss/Makefile.in` needs instead of its regenerated build files; it can go when circle-newlib is updated. From BMAtariST. |
 | `newlib_seek64_patch.diff` | 64-bit file positions in `lseek()` (`CGlueIO::LSeek()` and `_lseek()` took and gave an `int`, so a hard disk image's data past 2 GB couldn't be reached though FAT32's files go to 4 GB). A position past what FatFs can hold is `EOVERFLOW`, not wrapped round. From BMAmiga. |
-
-adamcore is patched by `apply_adamcore_patches.sh` whenever the kernel or the PC simulator is built (see `docs/UPDATING.md`):
-
-- `adamcore_block_devices_patch.diff`: `adamcore_set_block_ops()`, the host serving AdamNet's disk and data pack drives (devices 4 to 8), which adamcore otherwise leaves to a FujiNet.
-- `adamcore_keyboard_nak_patch.diff`: a keyboard read with no key down is answered with a NAK instead of being left pending (ADAMLink II showed nothing until a key was pressed).
-- `adamcore_port_decode_patch.diff`: an ADAM decodes its I/O ports by A5 to A7, so writes to 20h-3Fh reach AdamNet's control and 60h-7Fh the memory map (the U.K. ADAM Subscribers' Cartsoft disks use 78h).
-- `adamcore_adam_sgm_patch.diff`: the Super Game Module on an ADAM too, adding its AY-3-8910 (the ADAM has the memory).

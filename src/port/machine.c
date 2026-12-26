@@ -16,10 +16,10 @@
  * adamcore_net.c, and its devices are FujiNet's, but for the drives
  * BMAdam has something in.
  *
- * The drives. adamcore serves AdamNet's disk and data pack drives over
- * the network to a FujiNet; BMAdam's patch to it
- * (src/patches/adamcore_block_devices_patch.diff) lets the host serve them
- * instead, here from image files on the card, a 1K block at a time:
+ * The drives. adamcore leaves AdamNet's disk and data pack drives to a
+ * FujiNet on the network, or to the host (adamcore_set_block_ops(), which
+ * BMAdam contributed to it): here they are served from image files on the
+ * card, a 1K block at a time:
  * disk images (.dsk) as ADAM emulators and FujiNet keep them, each block
  * two 512 byte sectors laid out 5:1 (the second sector 2.5K on, or 1.5K
  * back for the third and fourth block of each four), and data packs (.ddp)
