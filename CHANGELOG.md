@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 – 2026-12-26
 
-- adamcore d11f098: BMAdam's four changes to it (the disk and data pack
+- The Z80 waits one clock on every instruction fetch, as Coleco's manuals
+  show the ADAM and ColecoVision do. Games and programs ran slightly too
+  fast without it: the wait takes about a tenth of the processor's time
+  (written for BMAdam, now part of adamcore)
+- adamcore d7f2098: BMAdam's four changes to it (the disk and data pack
   drives, the empty keyboard, the control ports, the Super Game Module on
   an ADAM) are now part of adamcore, thanks to Thomas Cherryhomes, so
   BMAdam no longer patches it. Nothing works differently

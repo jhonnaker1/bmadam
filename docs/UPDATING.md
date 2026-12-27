@@ -5,13 +5,13 @@
 adamcore is a git submodule in `third_party/adamcore`:
 https://github.com/tschak909/adamcore (Thomas Cherryhomes's). BMAdam uses
 it unchanged: what it needed changed was contributed to adamcore (its pull
-requests 9 and 12). Everything specific to BMAdam is in `src/port/`:
+requests 9 and 12 to 14). Everything specific to BMAdam is in `src/port/`:
 
 | File | What it has to do with adamcore |
 |---|---|
 | `src/port/adamcore.mk` | The list of adamcore's source files to compile (its `adamcore-sources.cmake`, without `net_posix.c` and `net_win32.c`) |
 | `src/port/adamcore_net.c` | Its `src/net.h` functions, on the Pi's network (FujiNet-PC connects through them) |
-| `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device and controller calls; reads its `palette_rgb` and VDP for the colours and the tests |
+| `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device and controller calls; `adamcore_set_palette()` for the colours and `adamcore_get_machine_state()` (`include/adamcore_debug.h`) for the game mode; reads its VDP and clocks for the menu and the tests |
 
 To move to a newer adamcore:
 

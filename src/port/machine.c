@@ -35,8 +35,8 @@
 #include <strings.h>
 
 #include "adamcore.h"
-#include "machine.h"   /* adamcore's: its palette and VDP, for the menu and tests */
-#include "palette.h"
+#include "adamcore_debug.h"
+#include "machine.h"   /* adamcore's: its VDP and clocks, for the menu and tests */
 
 #include "../host.h"
 #include "adam_machine.h"
@@ -365,7 +365,11 @@ int adam_is_colecovision(void)
 
 int adam_game_mode(void)
 {
-	return core != NULL && !settings.colecovision && core->game_mode;
+	int game = 0;
+
+	if (core != NULL && !settings.colecovision)
+		adamcore_get_machine_state(core, NULL, NULL, &game);
+	return game;
 }
 
 void adam_run_frame(void)
@@ -397,7 +401,7 @@ void adam_set_palette(int palette)
 {
 	settings.palette = palette;
 	if (core != NULL)
-		palette_build(palette, core->palette_rgb);
+		adamcore_set_palette(core, palette);
 }
 
 void adam_sound(int16_t *samples, int n)
