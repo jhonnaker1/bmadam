@@ -218,7 +218,8 @@ release), and boot.
 | `src/port/screen.c`          | The ADAM's picture to the display           |
 | `src/port/audio.c`           | adamcore's sound to the output, kept about half full |
 | `src/port/keymap.c`          | The PC's keyboard as the ADAM's             |
-| `src/port/input.c`           | Keyboard, gamepads and GPIO joysticks as the hand controllers |
+| `src/port/input.c`           | Keyboard, gamepads, GPIO joysticks and the mouse as the hand controllers |
+| `src/port/printer.c`         | The printer: what it is sent, as text files on the card |
 | `src/port/roms.c`            | The ROMs on the card                        |
 | `src/port/menu.c`, `osd.c`, `font_adam.h` | The menu, its on-screen display and font (`tools/make_font.py`) |
 | `src/port/profiles.c`        | Profiles: more than one machine on the card |
@@ -240,7 +241,7 @@ release), and boot.
 | `src/kms/common/`            | Shared Pi 4/5 filter kernels and mode calculations |
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
-| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs |
+| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page |
 | `tools/cardcache`            | PC test of the SD card and USB stick cache  |
 | `tools/update`               | The updater's release tools and PC tests    |
 | `release/`                   | The updater's history of every release's files |

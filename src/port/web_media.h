@@ -12,8 +12,9 @@
 
 /* Slots 0 to 3 are disk drives 1 to 4. */
 #define BMADAM_SLOT_DATA_DRIVE 4
-#define BMADAM_SLOT_CARTRIDGE 5
-#define BMADAM_MEDIA_SLOTS 6
+#define BMADAM_SLOT_DATA_DRIVE_2 5
+#define BMADAM_SLOT_CARTRIDGE 6
+#define BMADAM_MEDIA_SLOTS 7
 #define BMADAM_MEDIA_PATH_MAX 620
 
 #ifdef __cplusplus

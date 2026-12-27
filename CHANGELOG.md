@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 – 2026-12-27
+
+- The printer: what the ADAM prints is saved as text files in the card's
+  `printouts` folder, from SmartWriter, SmartBASIC and the rest (Machine,
+  Printer). With FujiNet on, the printer stays FujiNet's
+- The USB mouse as a spinner, for games made for the steering wheel, the
+  Super Action Controller's speed roller or the roller controller (Hand
+  Controllers, Mouse)
+- Fixed: the digits typed on the keyboard came twice in SmartWriter,
+  SmartLOGO and other programs that read hand controller 1's keypad as well
+- A worn key that presses twice at once types one letter
+- A second data pack drive: Data Drive 2 in the menu and the web UI, and
+  `datapack2=` in the settings
+- Fixed: programs that read a hand controller's whole byte, such as Coleco's
+  ADAM checkout program, never saw its fire buttons
+- adamcore d4984a1: the spinners, the printer and the hand controller fix
+  are part of adamcore, thanks to Thomas Cherryhomes
+
 ## 0.3.0 – 2026-12-26
 
 - The Z80 waits one clock on every instruction fetch, as Coleco's manuals

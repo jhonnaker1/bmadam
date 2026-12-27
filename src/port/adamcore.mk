@@ -34,6 +34,7 @@ ADAMCORE_PORT_SRCS = \
 	input.c \
 	keymap.c \
 	machine.c \
+	printer.c \
 	roms.c \
 	screen.c \
 	screen_capture.c \

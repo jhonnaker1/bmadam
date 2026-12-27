@@ -82,6 +82,8 @@ void bmadam_set_disk_activity(int on);
 /* The machine's settings (in bmadam.cfg) changed: ADAM or ColecoVision,
    the Super Game Module. It is built again and starts afresh. */
 void bmadam_restart_machine(void);
+/* The printer= setting changed. */
+void bmadam_printer_changed(void);
 /* Another profile runs (profiles.c): the machine is built again from its
    settings, with its cartridge and media. */
 void bmadam_profile_changed(void);
@@ -114,7 +116,8 @@ void bmadam_check_usb_sticks(void);
    machine starts it (a game reset). Returns 0, or -1 if it can't be
    read. */
 int bmadam_set_cartridge(const char *path);
-/* A disk in drive N (0-3), or a data pack in ADAM_TAPE_DRIVE, kept in
+/* A disk in drive N (0-3), or a data pack in ADAM_TAPE_DRIVE or
+   ADAM_TAPE_DRIVE_2, kept in
    bmadam.cfg; NULL takes it out. Returns 0, or -1. */
 int bmadam_set_media(int drive, const char *path);
 /* Settings in bmadam.cfg (the running profile's, for the machine's own). */
@@ -205,7 +208,31 @@ const char *bmadam_joystick_source_name(int source);
    a ColecoVision has no keyboard, so there it always is. */
 int bmadam_keyboard_is_controller(void);
 void bmadam_set_keyboard_controller(int on);
-/* Reads joy1=, joy2= and keyboard_controller= again. */
+/* The USB mouse as a spinner: the wheel or roller some games steer with, on
+   hand controller 1 or 2, or the roller controller, on both (left and right
+   on 1's, up and down on 2's); or the steering wheel, which is on 1 and leaves
+   the rest of the first hand controller to be 2. */
+enum {
+	MOUSE_NONE, MOUSE_WHEEL, MOUSE_SPINNER1, MOUSE_SPINNER2, MOUSE_ROLLER, MOUSE_USES
+};
+int bmadam_mouse_use(void);
+void bmadam_set_mouse_use(int use);
+const char *bmadam_mouse_use_name(int use);
+/* Which way it turns, and how fast (0 slow, 1 normal, 2 fast). */
+int bmadam_mouse_reverse(void);
+void bmadam_set_mouse_reverse(int on);
+#define MOUSE_SPEEDS 3
+int bmadam_mouse_speed(void);
+void bmadam_set_mouse_speed(int speed);
+/* The machine starts again: whether what runs reads the keyboard isn't known. */
+void bmadam_new_program(void);
+/* Logs it when keys bounced since the last time. */
+void bmadam_log_keys(void);
+/* How many times a held key has been sent again (keymap.c). */
+int bmadam_key_repeats(void);
+/* Forgets how far the mouse has moved (while the menu was open). */
+void bmadam_drop_mouse(void);
+/* Reads joy1=, joy2=, keyboard_controller= and the mouse's settings again. */
 void bmadam_reload_joysticks(void);
 
 /* ---- statusbar.c --------------------------------------------------------- */

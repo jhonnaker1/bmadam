@@ -1077,7 +1077,7 @@ boolean VolumePath(const char *clean, char *out, unsigned size) {
   return n > 0 && (unsigned) n < size;
 }
 
-// "slot=1" (disk drive 1) to "slot=6" (the cartridge) in QUERY: 0 to 5, or
+// "slot=1" (disk drive 1) to "slot=7" (the cartridge) in QUERY: 0 to 6, or
 // -1 (answered).
 int MediaSlot(CSocket *socket, const char *query) {
   char slot[4];
@@ -1085,7 +1085,7 @@ int MediaSlot(CSocket *socket, const char *query) {
       slot[0] >= '1' && slot[0] < '1' + BMADAM_MEDIA_SLOTS && slot[1] == '\0') {
     return slot[0] - '1';
   }
-  webhttp::SendText(socket, 400, "Bad Request", "slot must be 1 to 6\n");
+  webhttp::SendText(socket, 400, "Bad Request", "slot must be 1 to 7\n");
   return -1;
 }
 

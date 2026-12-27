@@ -21,6 +21,10 @@
  * 1's keypad keys as well (the ADAM's Super Games ask for them), and the
  * numeric keypad is always its keypad (* and - '*', / and + '#').
  *
+ * The USB mouse can be a spinner (mouse=): a steering wheel, a Super Action
+ * Controller's speed roller, or the roller controller. Its buttons are then
+ * that hand controller's as well.
+ *
  * Shift+F12 takes a screen capture (screen_capture.c).
  *
  * F12, the power key, a gamepad's Home button or Select and Start together
@@ -99,10 +103,121 @@ void bmadam_set_keyboard_controller(int on)
 	bmadam_release_keys();
 }
 
+/* ---- The mouse as a spinner --------------------------------------------------- */
+
+static const char *const mouse_names[MOUSE_USES] = {
+	"Not Used", "Steering Wheel", "Spinner 1", "Spinner 2", "Roller Controller"
+};
+static const char *const mouse_values[MOUSE_USES] = {
+	"none", "wheel", "spinner1", "spinner2", "roller"
+};
+static const char *const speed_values[MOUSE_SPEEDS] = {"slow", "normal", "fast"};
+/* How far the mouse moves for a step. */
+static const int mouse_counts[MOUSE_SPEEDS] = {8, 4, 2};
+
+static int mouse_use = -1, mouse_speed = -1, mouse_reverse = -1;
+static int mouse_rest[2];      /* less than a step, for the next frame */
+static int mouse_buttons;
+
+static int choice(const char *name, const char *const *values, int n, int default_value)
+{
+	const char *value = bmadam_option(name, values[default_value]);
+	int i;
+	for (i = 0; i < n; i++)
+		if (strcmp(value, values[i]) == 0)
+			return i;
+	return default_value;
+}
+
+const char *bmadam_mouse_use_name(int use)
+{
+	return use >= 0 && use < MOUSE_USES ? mouse_names[use] : "";
+}
+
+int bmadam_mouse_use(void)
+{
+	if (mouse_use < 0)
+		mouse_use = choice("mouse", mouse_values, MOUSE_USES, MOUSE_NONE);
+	return mouse_use;
+}
+
+void bmadam_set_mouse_use(int use)
+{
+	if (use < 0 || use >= MOUSE_USES)
+		return;
+	mouse_use = use;
+	bmadam_save_setting("mouse", mouse_values[use]);
+}
+
+int bmadam_mouse_speed(void)
+{
+	if (mouse_speed < 0)
+		mouse_speed = choice("mouse_speed", speed_values, MOUSE_SPEEDS, 1);
+	return mouse_speed;
+}
+
+void bmadam_set_mouse_speed(int speed)
+{
+	if (speed < 0 || speed >= MOUSE_SPEEDS)
+		return;
+	mouse_speed = speed;
+	bmadam_save_setting("mouse_speed", speed_values[speed]);
+}
+
+int bmadam_mouse_reverse(void)
+{
+	if (mouse_reverse < 0)
+		mouse_reverse = bmadam_setting_on("mouse_reverse", FALSE);
+	return mouse_reverse;
+}
+
+void bmadam_set_mouse_reverse(int on)
+{
+	mouse_reverse = on != 0;
+	bmadam_save_setting("mouse_reverse", on ? "1" : "0");
+}
+
+/* The mouse moved BY counts: turns hand controller N's spinner. */
+static void turn(int n, int by)
+{
+	int counts = mouse_counts[bmadam_mouse_speed()], steps;
+	mouse_rest[n] += bmadam_mouse_reverse() ? -by : by;
+	steps = mouse_rest[n] / counts;
+	mouse_rest[n] -= steps * counts;
+	if (steps != 0)
+		adam_spinner(n, steps);
+}
+
+void bmadam_drop_mouse(void)
+{
+	int dx, dy, buttons;
+	host_mouse_read(&dx, &dy, &buttons);
+	mouse_rest[0] = mouse_rest[1] = 0;
+}
+
+static void mouse(void)
+{
+	int dx = 0, dy = 0, use = bmadam_mouse_use();
+	/* Read even when it isn't used, or all of it would come at once later. */
+	if (!host_mouse_read(&dx, &dy, &mouse_buttons))
+		mouse_buttons = 0;
+	switch (use) {
+	/* Counting down is to the right in Turbo, Victory and Slither, and
+	   counting up is down in Slither. */
+	case MOUSE_WHEEL:
+	case MOUSE_SPINNER1: turn(0, -dx); break;
+	case MOUSE_SPINNER2: turn(1, -dx); break;
+	case MOUSE_ROLLER: turn(0, -dx); turn(1, dy); break;
+	default: mouse_buttons = 0; break;
+	}
+}
+
 void bmadam_reload_joysticks(void)
 {
 	int n;
 	sources[0] = sources[1] = keyboard_controller = -1;
+	mouse_use = mouse_speed = mouse_reverse = -1;
+	mouse_rest[0] = mouse_rest[1] = 0;
 	for (n = 0; n < 2; n++) {
 		bmadam_joystick_source(n);
 		adam_controller(n, 0, -1);
@@ -164,6 +279,114 @@ static int key_keypad(int numbers)
 	return -1;
 }
 
+/* The digits on the main keyboard, typed on the ADAM: games loaded from a
+   disk or data pack ask for a number on the keypad, and don't read the
+   keyboard, so for them a digit is the keypad's key too. Programs that do
+   read it would get the digit twice, as many read the keypad as well
+   (SmartWriter, SmartLOGO). Which one it is shows in a frame: a program that
+   reads the keyboard takes the key at once. One that has taken keys can
+   still be busy (SmartWriter printing), so it gets a second. */
+#define DIGIT_WAIT 4             /* frames for a program to take the key */
+#define DIGIT_HOLD 6             /* at least so long on the keypad */
+#define DIGIT_BUSY 60
+
+static int digit = -1, digit_usage;
+static unsigned digit_since, keys_read;
+static int program_reads_keys;
+
+void bmadam_new_program(void)
+{
+	program_reads_keys = FALSE;
+	keys_read = adam_keys_read();
+	digit = -1;
+}
+
+static void digit_typed(int usage)
+{
+	digit = keypad_key(usage, TRUE);
+	digit_usage = usage;
+	digit_since = adam_frames();
+}
+
+/* The digit typed, when it is to be the keypad's key, or -1. */
+static int digit_keypad(void)
+{
+	unsigned frames = adam_frames() - digit_since;
+	/* Any key it takes shows that it reads the keyboard. */
+	if (adam_keys_read() != keys_read) {
+		keys_read = adam_keys_read();
+		program_reads_keys = TRUE;
+		digit = -1;
+	}
+	if (digit < 0)
+		return -1;
+	if (program_reads_keys) {
+		if (frames < DIGIT_BUSY)
+			return -1;
+		program_reads_keys = FALSE;
+		digit_since += DIGIT_BUSY - DIGIT_WAIT;
+		frames = DIGIT_WAIT;
+	}
+	if (frames < DIGIT_WAIT)
+		return -1;
+	if (frames >= DIGIT_WAIT + DIGIT_HOLD && !host_key_down(digit_usage)) {
+		digit = -1;
+		return -1;
+	}
+	return digit;
+}
+
+/* A worn key can press twice: again within this time of being let go, which
+   no finger does. */
+#define BOUNCE_SECONDS 0.025
+
+static int presses, bounces;
+static double longest_held, shortest_gap = 1.0;
+
+static int bounced(int usage, int pressed)
+{
+	static double pressed_at[256], let_go[256];
+	double now = host_time(), gap;
+	if (usage < 0 || usage > 255)
+		return FALSE;
+	if (!pressed) {
+		let_go[usage] = now;
+		if (pressed_at[usage] > 0.0 && now - pressed_at[usage] > longest_held)
+			longest_held = now - pressed_at[usage];
+		pressed_at[usage] = 0.0;   /* the menu can take the next press */
+		return FALSE;
+	}
+	pressed_at[usage] = now;
+	presses++;
+	gap = now - let_go[usage];
+	if (let_go[usage] > 0.0 && gap < shortest_gap)
+		shortest_gap = gap;
+	return let_go[usage] > 0.0 && gap < BOUNCE_SECONDS;
+}
+
+/* When keys bounced, for a report of keys that come twice: how many keys and
+   how long, never which. A worn key has gaps shorter than a finger's (about 50 ms); one
+   whose release is missed is held for long. */
+void bmadam_log_keys(void)
+{
+	static int repeats_logged;
+	static double next;
+	int repeats = bmadam_key_repeats();
+	if (bounces == 0 || host_time() < next)
+		return;
+	printf("Keyboard: %d presses, %d of them ignored (a key bounced), %d repeats of held keys; "
+	       "longest held %.0f ms", presses, bounces, repeats - repeats_logged,
+	       longest_held * 1000.0);
+	if (shortest_gap < 1.0)
+		printf(", shortest time to the same key again %.0f ms", shortest_gap * 1000.0);
+	printf("\n");
+	repeats_logged = repeats;
+	presses = bounces = 0;
+	longest_held = 0.0;
+	shortest_gap = 1.0;
+	next = host_time() + 10.0;
+}
+
 static void keyboard(void)
 {
 	int usage, pressed, as_controller = bmadam_keyboard_is_controller();
@@ -194,8 +417,15 @@ static void keyboard(void)
 		/* The numeric keypad is hand controller 1's keypad. */
 		if (keypad_key(usage, FALSE) >= 0)
 			continue;
-		if (!as_controller)
-			bmadam_key(usage, pressed);
+		if (as_controller)
+			continue;
+		if (bounced(usage, pressed)) {
+			bounces++;
+			continue;
+		}
+		if (pressed && keypad_key(usage, TRUE) >= 0)
+			digit_typed(usage);
+		bmadam_key(usage, pressed);
 	}
 	if (!as_controller)
 		bmadam_key_repeat();
@@ -205,7 +435,9 @@ static void keyboard(void)
 
 static int pad_last_menu[HOST_PADS];
 
-static void controller(int n)
+/* What hand controller N's source and the keyboard have pressed: HAND_*
+   bits, and the keypad's key in *KEYPAD (-1: none). */
+static int controller(int n, int *keypad_key)
 {
 	int source = bmadam_joystick_source(n), bits = 0, keypad = -1;
 	if (source == JOY_PAD1 || source == JOY_PAD2) {
@@ -248,20 +480,30 @@ static void controller(int n)
 		if (gpio & HOST_JOY_FIRE)
 			bits |= HAND_FIRE_L;
 	}
+	/* The mouse's buttons, on the hand controller it is on. */
+	if (n == (bmadam_mouse_use() == MOUSE_SPINNER2)) {
+		if (mouse_buttons & 1)
+			bits |= HAND_FIRE_L;
+		if (mouse_buttons & 2)
+			bits |= HAND_FIRE_R;
+	}
 	if (n == 0) {
 		int as_controller = bmadam_keyboard_is_controller();
-		int k = key_keypad(TRUE);
+		int k = key_keypad(as_controller);
+		if (k < 0 && !as_controller)
+			k = digit_keypad();
 		if (as_controller)
 			bits |= key_bits();
 		if (k >= 0)
 			keypad = k;
 	}
-	adam_controller(n, bits, keypad);
+	*keypad_key = keypad;
+	return bits;
 }
 
 static void pads(void)
 {
-	int pad;
+	int pad, bits[2], keypad[2];
 	for (pad = 0; pad < HOST_PADS; pad++) {
 		int state = host_pad_state(pad), menu;
 		if (state < 0)
@@ -272,14 +514,27 @@ static void pads(void)
 			menu_requested = TRUE;
 		pad_last_menu[pad] = menu;
 	}
-	controller(0);
-	controller(1);
+	bits[0] = controller(0, &keypad[0]);
+	bits[1] = controller(1, &keypad[1]);
+	/* The steering wheel has only its pedal (the left button), so games for
+	   it have the second hand controller's keypad and stick (Turbo's gears):
+	   one keyboard or gamepad is both. */
+	if (bmadam_mouse_use() == MOUSE_WHEEL) {
+		bits[1] |= bits[0] & ~(HAND_FIRE_L | HAND_FIRE_R);
+		bits[0] &= HAND_FIRE_L | HAND_FIRE_R;
+		if (keypad[1] < 0)
+			keypad[1] = keypad[0];
+		keypad[0] = -1;
+	}
+	adam_controller(0, bits[0], keypad[0]);
+	adam_controller(1, bits[1], keypad[1]);
 }
 
 int bmadam_read_input(void)
 {
 	int r;
 	keyboard();
+	mouse();
 	pads();
 	r = menu_requested;
 	menu_requested = FALSE;

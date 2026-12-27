@@ -57,7 +57,7 @@ function isRunnable(name) {
 
 // The slots a file can go in while the ADAM runs. (Cartridges are started.)
 const slotsFor = (name) =>
-  ({ dsk: ["1", "2", "3", "4"], ddp: ["5"] })[extOf(name)] || [];
+  ({ dsk: ["1", "2", "3", "4"], ddp: ["5", "6"] })[extOf(name)] || [];
 
 // Files are started: put in the slot or drive that starts them, and the
 // machine reset (emu_autostart_interrupt in src/port/platform.c).

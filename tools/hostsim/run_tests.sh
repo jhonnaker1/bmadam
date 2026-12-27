@@ -14,8 +14,8 @@
 # in. BMADAM_MEDIA is a folder with software to run, each test done if its
 # file is there: cpm.dsk (CP/M 2.2 for the ADAM, which saves a file, from
 # BMAdam's disk drive and from a stand-in FujiNet, fake_fujinet.py),
-# buck.ddp (Buck Rogers' data pack), dk.bin (Donkey Kong's cartridge) and
-# megacart.rom (a cartridge over 32K that needs the Super Game Module,
+# buck.ddp (Buck Rogers' data pack), dk.bin (Donkey Kong's cartridge),
+# turbo.rom (Turbo, for the steering wheel) and megacart.rom (a cartridge over 32K that needs the Super Game Module,
 # as Adventure Island does). Output, including screenshots
 # (.ppm), goes to tools/hostsim/out/.
 #
@@ -188,6 +188,12 @@ mkdir -p "$OUT/keymap"
 "$HERE/build/keymap_test" > "$OUT/keymap/log.txt" 2>&1 ||
     fail keymap "see out/keymap/log.txt"
 cat "$OUT/keymap/log.txt"
+
+echo "The printer's page (printer_test.c)"
+mkdir -p "$OUT/printer"
+(cd "$OUT/printer" && "$HERE/build/printer_test" > log.txt 2>&1) ||
+    fail printer "see out/printer/log.txt"
+grep -E "^(PASS|FAIL)" "$OUT/printer/log.txt"
 
 echo "Sound at 44.1 and 48 kHz"
 for rate in 44100 48000; do
@@ -397,6 +403,82 @@ if [ -n "$ROMS" ]; then
         fail writer "a held key didn't repeat ($n1 -> $n2 white pixels)"
     fi
 
+    echo "The printer"
+    # SmartWriter starts as a typewriter: what is typed is printed at once.
+    run typewriter 60 "" "300 type Hello ADAM\n$(key $ENTER 400)410 type two\n600 quit\n" "$ROMS"
+    check_log typewriter "Printer: printing to .*printouts/000001-adam\.txt" "typing starts a printout"
+    check_cfg typewriter printouts/000001-adam.txt "^ +Hello ADAM$" "with what was typed"
+    check_cfg typewriter printouts/000001-adam.txt "^ +two$" "and its next line"
+    # Digits: SmartWriter reads the keypad too, and mustn't get them twice.
+    # One held is on the ADAM's repeat, and an e that bounces is one e.
+    run digits 60 "" "$(k=300; for d in 0x1e 0x1f 0x20 0x21 0x22 0x23 0x24 0x25 0x26 0x27 0x2d 0x2e; do hold $d $k $((k + 9)); k=$((k + 13)); done)480 key 0x08 1\n484 key 0x08 0\n485 key 0x08 1\n490 key 0x08 0\n$(key $ENTER 500)1100 quit\n" "$ROMS"
+    check_cfg digits printouts/000001-adam.txt "^ +1234567890-=e$" "each digit once, and a bounced key once"
+    check_log digits "Keyboard: .* 1 of them ignored .* same key again 1[67] ms" "which is counted in the log"
+    # Its word processor (Esc): PRINT (Page Down), Smart Key V twice.
+    F5=0x3e
+    run print 60 "" "$(key 0x29 300)400 type one line that is long enough to be printed on two lines, the second of them backwards\n$(key $ENTER 1000)$(key 0x4e 1050)$(key $F5 1200)$(key $F5 1400)2500 quit\n" "$ROMS"
+    if [ "$(cat "$OUT/print/printouts/000001-adam.txt" 2>/dev/null)" = "$(printf '         one line that is long enough to be printed on two lines, the\n         second of them backwards')" ]; then
+        pass "print: SmartWriter's word processor prints a page"
+    else
+        fail print "not the page typed (see out/print/printouts)"
+    fi
+    run noprinter 60 "printer=0" "300 type Hello ADAM\n600 quit\n" "$ROMS"
+    if [ -e "$OUT/noprinter/printouts" ]; then
+        fail noprinter "printer=0 still prints"
+    else
+        pass "noprinter: printer=0 is no printer"
+    fi
+
+    echo "The mouse as a spinner"
+    # A cartridge that shows OS 7's spinner counters (its UPDATE_SPINNER does
+    # the counting) and hand controller 1's left button (00 is pressed).
+    mkdir -p "$OUT/spinner"
+    python3 - "$OUT/spinner/spin.rom" <<'PY'
+import sys
+rom = bytearray(b'\xff' * 0x2000)
+def at(a, h):
+    b = bytes.fromhex(h)
+    rom[a - 0x8000:a - 0x8000 + len(b)] = b
+at(0x8000, '55AA')                    # starts at once, without the title
+at(0x800A, '3080')                    # at 8030
+at(0x801E, 'C3A080')                  # RST 38: 80A0
+at(0x8021, 'ED45')                    # NMI: RETN
+at(0x8030, '31B973 ED56 AF 32EB73 32EC73'       # LD SP; IM 1; counters 0
+           '3E06D3BF 3E82D3BF FB'               # names at 1800; EI
+           'AFD3BF 3E58D3BF'                    # 8043: write there
+           '3AEB73 CD8080 3AEC73 CD8080'        # the counters
+           'D3C0 DBFC E640 CD8080 18E2')        # the button; again
+at(0x8080, 'F5 0F0F0F0F CD8980 F1'              # A in hex digits
+           'E60F C690 27 CE40 27 D3BE C9')
+at(0x80A0, 'F5E5 CD881F E1F1 FB C9')            # UPDATE_SPINNER
+open(sys.argv[1], 'wb').write(rom)
+PY
+    # spin CMDLINE MOVES WANT WHAT
+    spin() {
+        run spinner 60 "colecovision=1 cartridge=spin.rom $1" "$2 500 text\n501 quit\n" "$ROMS"
+        check_text spinner "^$3" "$4"
+    }
+    spin "mouse=spinner1" "300 mouse 40 -80 0\n" F60040 "right counts controller 1's down, by 4s"
+    spin "mouse=spinner1" "300 mouse 3 0 0\n310 mouse 3 0 0\n320 mouse 3 0 1\n" FE0000 "slow moves add up, and the button"
+    spin "mouse=spinner2 mouse_speed=fast" "300 mouse -9 0 1\n" 000440 "controller 2's, fast, the other way"
+    spin "mouse=roller" "300 mouse 20 -12 0\n" FBFD40 "the roller controller turns both"
+    spin "mouse=spinner1 mouse_reverse=1" "300 mouse 40 0 0\n" 0A0040 "the other way round"
+    spin "mouse=spinner1" "$(key $F12 300)320 mouse 400 0 0\n$(key $F12 340)400 mouse 4 0 0\n" FF0040 "not what it moved while the menu was open"
+    spin "mouse=wheel" "300 mouse 40 -80 1\n" F60000 "the steering wheel and its pedal"
+    if [ -f "$MEDIA/turbo.rom" ]; then
+        # Turbo reads hand controller 2's keypad: the wheel is in port 1.
+        mkdir -p "$OUT/turbo"
+        cp "$MEDIA/turbo.rom" "$OUT/turbo/"
+        run turbo 60 "colecovision=1 cartridge=turbo.rom mouse=wheel" "900 text\n$(hold $KP1 910 925)1300 text\n1301 quit\n" "$ROMS"
+        check_text turbo "1 = SKILL 1" "Turbo asks for a skill"
+        if sed -n '/frame 1300: screen:$/,/end of screen/p' "$OUT/turbo/log.txt" | grep -q SKILL; then
+            fail turbo "the keypad's 1 didn't start it"
+        else
+            pass "turbo: with the steering wheel the keypad's 1 starts it"
+        fi
+    fi
+    spin "" "300 mouse 40 40 1\n" 000040 "nothing unless it is chosen"
+
     echo "Screen captures (Shift+F12, and the web UI's)"
     # capture FRAME: Shift+F12.
     capture() { printf '%d key 0xe1 1\\n' "$1"; key $F12 $(($1 + 10)); printf '%d key 0xe1 0\\n' $(($1 + 14)); }
@@ -455,7 +537,7 @@ fi
     run capturefail 60 "" '100 webui capture\n100 capture-result timeout\n110 webui capture\n120 capture-result\n130 quit\n' "$ROMS"
     check_log capturefail "screen capture result: timed out" "the web UI can give up"
     check_log capturefail "screen capture result: failed" "the web UI hears of a failure"
-    check_log capturefail "Screen capture: cannot open" "a failure is logged"
+    check_log capturefail "Cannot open .*screencaptures" "a failure is logged"
 
     echo "Drives and the cartridge slot from the web UI"
     mkdir -p "$OUT/webmedia"
@@ -466,7 +548,7 @@ fi
     cp "$OUT/webmedia/other.dsk" "$OUT/webmedia/$LONG"
     echo "not a disk" > "$OUT/webmedia/broken.dsk"
     echo text > "$OUT/webmedia/read.txt"
-    run webmedia 60 "" "300 slots\n300 media 1 Game a.dsk\n300 media 2 other.dsk\n300 media-result\n305 media-result\n306 slots\n310 media 1 Game b.dsk\n315 media-result\n316 slots\n320 media 1 broken.dsk\n325 media-result\n326 slots\n330 media 1 read.txt\n335 media-result\n336 media 3 SD:/Game b.dsk\n338 media-result\n339 slots\n340 media 3 ./Game b.dsk\n345 media-result\n346 slots\n350 media 2 other.dsk\n355 media-result\n360 media 2\n365 media-result\n366 slots\n$(key $F12 380)400 media 2 other.dsk\n420 media-result\n421 slots\n430 media 1 Game a.dsk\n430 media-result timeout\n440 slots\n450 media 5 tape.ddp\n455 media-result\n456 media 5 other.dsk\n458 media-result\n460 media 4 $LONG\n465 media-result\n466 slots\n470 quit\n" "$ROMS"
+    run webmedia 60 "" "300 slots\n300 media 1 Game a.dsk\n300 media 2 other.dsk\n300 media-result\n305 media-result\n306 slots\n310 media 1 Game b.dsk\n315 media-result\n316 slots\n320 media 1 broken.dsk\n325 media-result\n326 slots\n330 media 1 read.txt\n335 media-result\n336 media 3 SD:/Game b.dsk\n338 media-result\n339 slots\n340 media 3 ./Game b.dsk\n345 media-result\n346 slots\n350 media 2 other.dsk\n355 media-result\n360 media 2\n365 media-result\n366 slots\n$(key $F12 380)400 media 2 other.dsk\n420 media-result\n421 slots\n430 media 1 Game a.dsk\n430 media-result timeout\n440 slots\n450 media 5 tape.ddp\n455 media-result\n456 media 5 other.dsk\n458 media-result\n460 media 4 $LONG\n465 media-result\n466 slots\n467 media 6 tape.ddp\n468 media-result\n469 slots\n470 quit\n" "$ROMS"
     check_log webmedia "frame 300 slot 1: empty$" "the drives start empty"
     check_log webmedia "media request: busy" "one change at a time"
     check_log webmedia "media result: pending" "the web UI waits for it"
@@ -484,17 +566,20 @@ fi
     check_log webmedia "media result: timed out" "the web UI can give up"
     check_log webmedia "frame 440 slot 1: empty" "and then nothing is changed"
     check_log webmedia "frame 466 slot 5: tape\.ddp" "a data pack in the data drive, and no disk"
+    check_log webmedia "frame 469 slot 6: tape\.ddp" "data drive 2 has the data pack"
+    check_log webmedia "frame 469 slot 5: empty" "moved from data drive 1"
+    check_cfg webmedia bmadam.cfg "^datapack2=tape\.ddp" "and the settings keep it"
     check_log webmedia "frame 466 slot 4: Long Name.*after it\]\.dsk" "a long name"
     check_nolog webmedia "Web UI: (restart|starting)" "the ADAM isn't restarted"
     check_cfg webmedia bmadam.cfg "^disk2=other\.dsk" "the settings keep the disks"
     check_cfg webmedia bmadam.cfg "^disk4=Long Name.*after it\]\.dsk$" "and the long name, whole"
-    run webmedia 60 "" "100 slots\n100 media 6 cart.rom\n105 media-result\n106 slots\n110 media 6\n115 media-result\n116 slots\n120 quit\n" "$ROMS"
-    check_log webmedia "frame 106 slot 6: cart\.rom" "a cartridge goes in"
-    check_log webmedia "frame 116 slot 6: empty" "and comes out"
-    run webmediacv 60 "colecovision=1" "100 slots\n101 media 1 ../webmedia/other.dsk\n105 media-result\n106 media 6 ../webmedia/cart.rom\n110 media-result\n111 slots\n120 quit\n" "$ROMS"
+    run webmedia 60 "" "100 slots\n100 media 7 cart.rom\n105 media-result\n106 slots\n110 media 7\n115 media-result\n116 slots\n120 quit\n" "$ROMS"
+    check_log webmedia "frame 106 slot 7: cart\.rom" "a cartridge goes in"
+    check_log webmedia "frame 116 slot 7: empty" "and comes out"
+    run webmediacv 60 "colecovision=1" "100 slots\n101 media 1 ../webmedia/other.dsk\n105 media-result\n106 media 7 ../webmedia/cart.rom\n110 media-result\n111 slots\n120 quit\n" "$ROMS"
     check_log webmediacv "slot 1: empty \(off\)" "a ColecoVision has no drives"
     check_log webmediacv "media result: no drive" "so no disk goes in"
-    check_log webmediacv "frame 111 slot 6: .*cart\.rom" "but a cartridge does"
+    check_log webmediacv "frame 111 slot 7: .*cart\.rom" "but a cartridge does"
 
     echo "A profile's own machine and media"
     run profiledisk 60 "" "100 profile create Disks\n105 profile-result\n110 media 1 ../webmedia/other.dsk\n120 media-result\n125 profile switch main\n130 profile-result\n140 slots\n150 profile switch disks\n155 profile-result\n165 slots\n170 profile list\n175 profile-result\n176 quit\n" "$ROMS"
@@ -546,6 +631,11 @@ fi
         run datapack 60 "" "100 run ./datapacks/buck.ddp\n1500 text\n1501 quit\n" "$ROMS"
         check_log datapack "data drive 1: \\./datapacks/buck\\.ddp \\(256 blocks\\)" "the data pack in the data drive"
         check_text datapack "PRESS KEYPAD BUTTON" "Buck Rogers loads from it"
+        # A quick press of the keyboard's 1 is the keypad's, as it doesn't
+        # read the keyboard.
+        run datapack2 60 "datapack=../datapack/datapacks/buck.ddp" "1400 shot a.ppm\n1500 shot b.ppm\n$(hold $ROW1 1501 1504)1800 shot c.ppm\n1801 quit\n" "$ROMS"
+        same datapack2 a b
+        differ datapack2 b c
     fi
     if [ -f "$MEDIA/dk.bin" ]; then
         echo "A cartridge"

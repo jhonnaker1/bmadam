@@ -38,7 +38,7 @@ ColecoVision needs only the BIOS. See [ROMS.txt](ROMS.txt).
 ## First boot
 
 The ADAM starts SmartWriter, its electronic typewriter: type. Press
-**F12** for the menu: *Disks and Data Pack* puts a disk or data pack in a
+**F12** for the menu: *Disks and Data Packs* puts a disk or data pack in a
 drive and starts the ADAM from it, *Cartridge* starts a cartridge, and
 *Machine* makes it a ColecoVision. What is in the drives and the slot is
 kept for next time.

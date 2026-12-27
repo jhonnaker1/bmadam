@@ -25,6 +25,9 @@
  * back for the third and fourth block of each four), and data packs (.ddp)
  * a block after another. What the ADAM writes goes straight to the file.
  *
+ * The printer is served the same way (adamcore_set_printer()), by printer.c,
+ * unless FujiNet is on: then it is FujiNet's.
+ *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
  */
@@ -161,9 +164,11 @@ static struct drive {
 
 static double last_access;
 
-/* The second data pack drive, which adamcore asks for as 18H, isn't there. */
+/* The second data pack drive is node 8's too: adamcore asks for it as 18H. */
 static int node_drive(int node)
 {
+	if (node == ADAMCORE_BLOCK_TAPE2)
+		return ADAM_TAPE_DRIVE_2;
 	return node >= 4 && node <= 8 ? node - 4 : -1;
 }
 
@@ -296,7 +301,7 @@ int adam_media_insert(int drive, const char *path)
 	                 && size != 256 * 1024;
 	snprintf(d->path, sizeof d->path, "%s", path);
 	printf("BMAdam: %s %d: %s (%u blocks%s)\n", drive < ADAM_DISK_DRIVES ? "disk drive" : "data drive",
-	       drive < ADAM_DISK_DRIVES ? drive + 1 : 1, path, (unsigned) d->blocks,
+	       drive < ADAM_DISK_DRIVES ? drive + 1 : drive - ADAM_TAPE_DRIVE + 1, path, (unsigned) d->blocks,
 	       writable ? "" : ", read only");
 	return 0;
 }
@@ -343,9 +348,17 @@ int adam_start(const struct adam_settings *s)
 	if (core == NULL)
 		return -1;
 	adamcore_set_block_ops(core, &block_ops, NULL);
+	adam_set_printer(s->printer);
 	cart_install();
 	frames = 0;
 	return 0;
+}
+
+void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n))
+{
+	settings.printer = printer;
+	if (core != NULL && settings.fujinet_port == 0)
+		adamcore_set_printer(core, printer, NULL);
 }
 
 int adam_fujinet_connected(void)
@@ -429,6 +442,11 @@ void adam_key(uint8_t code)
 		adamcore_inject_key(core, code);
 }
 
+unsigned adam_keys_read(void)
+{
+	return core != NULL ? core->keyq_r : 0;
+}
+
 void adam_controller(int n, int bits, int keypad)
 {
 	/* adamcore's word: the joystick byte above, the keypad's below, each
@@ -448,6 +466,12 @@ void adam_controller(int n, int bits, int keypad)
 		lo &= ~0x40u;
 	if (core != NULL)
 		adamcore_set_joystick(core, n, (uint16_t) (hi << 8 | lo));
+}
+
+void adam_spinner(int n, int steps)
+{
+	if (core != NULL)
+		adamcore_turn_spinner(core, n, steps);
 }
 
 /* ---- For the tests ----------------------------------------------------------- */

@@ -24,6 +24,7 @@
 #include "bmadam.h"
 #include "osd.h"
 #include "adam_machine.h"
+#include "printer.h"
 #include "profiles.h"
 
 #ifndef BMADAM_VERSION
@@ -133,7 +134,7 @@ static int cartridge_menu(void)
 	}
 }
 
-/* ---- Disks and the data pack ----------------------------------------------- */
+/* ---- Disks and data packs --------------------------------------------------- */
 
 static const char *const disk_exts[] = {"dsk", NULL};
 static const char *const ddp_exts[] = {"ddp", NULL};
@@ -142,7 +143,8 @@ static char ddp_dir[256];
 static const char *drive_name(int drive)
 {
 	static const char *const names[ADAM_DRIVES] = {
-		"Disk Drive 1", "Disk Drive 2", "Disk Drive 3", "Disk Drive 4", "Data Drive"
+		"Disk Drive 1", "Disk Drive 2", "Disk Drive 3", "Disk Drive 4",
+		"Data Drive 1", "Data Drive 2"
 	};
 	return drive >= 0 && drive < ADAM_DRIVES ? names[drive] : "";
 }
@@ -151,7 +153,7 @@ static const char *drive_name(int drive)
 static int drive_menu(int drive)
 {
 	enum { D_INSERT, D_EJECT, D_BOOT };
-	int tape = drive == ADAM_TAPE_DRIVE, sel = 1;
+	int tape = drive >= ADAM_TAPE_DRIVE, sel = 1;
 	for (;;) {
 		const char *name = adam_media_path(drive);
 		struct osd_item items[] = {
@@ -163,7 +165,9 @@ static int drive_menu(int drive)
 			{"Insert and Start the ADAM from It...", NULL, OSD_ITEM_SUBMENU, D_BOOT},
 		};
 		char path[512];
-		int chosen = osd_menu(drive_name(drive), items, sizeof items / sizeof items[0], &sel);
+		/* The ADAM doesn't start from the second data drive. */
+		int n = sizeof items / sizeof items[0] - (drive == ADAM_TAPE_DRIVE_2);
+		int chosen = osd_menu(drive_name(drive), items, n, &sel);
 		switch (chosen) {
 		case D_INSERT:
 		case D_BOOT:
@@ -212,7 +216,7 @@ static int disks_menu(void)
 		                               OSD_ITEM_LABEL, -1};
 		items[n++] = (struct osd_item){"the ADAM from them, or SmartWriter.", NULL,
 		                               OSD_ITEM_LABEL, -1};
-		chosen = osd_menu("Disks and Data Pack", items, n, &sel);
+		chosen = osd_menu("Disks and Data Packs", items, n, &sel);
 		if (chosen < 0)
 			return FALSE;
 		if (drive_menu(chosen))
@@ -227,11 +231,12 @@ static int disks_menu(void)
 /* Returns TRUE if the machine was reset or started again. */
 static int machine_menu(void)
 {
-	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_KEYS };
+	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_KEYS, M_PRINTER, M_PAPER };
 	static const char *const kinds[] = {"Coleco ADAM", "ColecoVision", NULL};
 	int sel = 0;
 	for (;;) {
-		int cv = bmadam_colecovision();
+		int cv = bmadam_colecovision(), printer = setting_on("printer", TRUE);
+		int fujinet = setting_on("fujinet", FALSE);
 		struct osd_item items[] = {
 			{"Computer Reset", NULL, 0, M_COMPUTER},
 			{"Game Reset (the Cartridge)", NULL, 0, M_GAME},
@@ -241,9 +246,14 @@ static int machine_menu(void)
 			{"Super Game Module", NULL, check(setting_on("sgm", TRUE)), M_SGM},
 			{"Keyboard Is Hand Controller 1 (F11)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
+			{"Printer (Saves to the Card)", !cv && fujinet ? "FujiNet's" : NULL,
+			 cv || fujinet ? OSD_ITEM_LABEL : check(printer), M_PRINTER},
+			{"Start a New Printout", NULL,
+			 cv || fujinet || !printer ? OSD_ITEM_LABEL : 0, M_PAPER},
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"The ROMs are in the card's roms folder", NULL, OSD_ITEM_LABEL, -1},
-			{"(roms/README.txt).", NULL, OSD_ITEM_LABEL, -1},
+			{"(roms/README.txt), printouts in its", NULL, OSD_ITEM_LABEL, -1},
+			{"printouts folder.", NULL, OSD_ITEM_LABEL, -1},
 		};
 		int chosen = osd_menu("Machine", items, sizeof items / sizeof items[0], &sel), i;
 		switch (chosen) {
@@ -275,6 +285,16 @@ static int machine_menu(void)
 		case M_KEYS:
 			bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
 			break;
+		case M_PRINTER:
+			/* The ADAM looks for its printer when it starts, but one that
+			   comes or goes later does no harm: it isn't started again. */
+			save_setting("printer", printer ? "0" : "1");
+			bmadam_printer_changed();
+			break;
+		case M_PAPER:
+			bmadam_printer_finish();
+			osd_message("What is printed next goes in a new file.", TRUE);
+			break;
 		default:
 			return FALSE;
 		}
@@ -287,15 +307,25 @@ static int machine_menu(void)
 
 static void joysticks_menu(void)
 {
+	enum { J_ONE, J_TWO, J_MOUSE, J_SPEED, J_REVERSE };
+	static const char *const speeds[] = {"Slow", "Normal", "Fast", NULL};
 	int sel = 0;
 	for (;;) {
-		const char *names[JOY_SOURCES + 1];
+		const char *names[JOY_SOURCES + 1], *uses[MOUSE_USES + 1];
+		int used = bmadam_mouse_use() != MOUSE_NONE;
 		struct osd_item items[] = {
 			{"Hand Controller 1", bmadam_joystick_source_name(bmadam_joystick_source(0)),
-			 OSD_ITEM_SUBMENU, 0},
+			 OSD_ITEM_SUBMENU, J_ONE},
 			{"Hand Controller 2", bmadam_joystick_source_name(bmadam_joystick_source(1)),
-			 OSD_ITEM_SUBMENU, 1},
+			 OSD_ITEM_SUBMENU, J_TWO},
+			{"Mouse", bmadam_mouse_use_name(bmadam_mouse_use()), OSD_ITEM_SUBMENU, J_MOUSE},
+			{"Mouse Speed", speeds[bmadam_mouse_speed()],
+			 used ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, J_SPEED},
+			{"Mouse Turns the Other Way", NULL,
+			 used ? check(bmadam_mouse_reverse()) : OSD_ITEM_LABEL, J_REVERSE},
 			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"The mouse can be the wheel or roller", NULL, OSD_ITEM_LABEL, -1},
+			{"of games made for one.", NULL, OSD_ITEM_LABEL, -1},
 			{"Gamepads: A and B are the buttons,", NULL, OSD_ITEM_LABEL, -1},
 			{"X and Start keypad 1, Y 2, L *, R #.", NULL, OSD_ITEM_LABEL, -1},
 			{"The numeric keypad is controller 1's", NULL, OSD_ITEM_LABEL, -1},
@@ -307,6 +337,24 @@ static void joysticks_menu(void)
 		    i;
 		if (chosen < 0)
 			return;
+		if (chosen == J_REVERSE) {
+			bmadam_set_mouse_reverse(!bmadam_mouse_reverse());
+			continue;
+		}
+		if (chosen == J_MOUSE || chosen == J_SPEED) {
+			for (i = 0; i < MOUSE_USES; i++)
+				uses[i] = bmadam_mouse_use_name(i);
+			uses[MOUSE_USES] = NULL;
+			i = chosen == J_MOUSE ? osd_choose("Mouse", uses, bmadam_mouse_use())
+			                      : osd_choose("Mouse Speed", speeds, bmadam_mouse_speed());
+			if (i >= 0 && chosen == J_MOUSE)
+				bmadam_set_mouse_use(i);
+			else if (i >= 0)
+				bmadam_set_mouse_speed(i);
+			if (osd_closing())
+				return;
+			continue;
+		}
 		for (i = 0; i < JOY_SOURCES; i++)
 			names[i] = bmadam_joystick_source_name(i);
 		names[JOY_SOURCES] = NULL;
@@ -959,7 +1007,7 @@ void bmadam_menu(void)
 		int running = adam_running(), cv = bmadam_colecovision();
 		struct osd_item items[] = {
 			{"Cartridge", cartridge_text(), OSD_ITEM_SUBMENU, M_CART},
-			{"Disks and Data Pack", NULL, cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_DISKS},
+			{"Disks and Data Packs", NULL, cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_DISKS},
 			{cv ? "Reset" : "Computer Reset", NULL, 0, M_COMPUTER},
 			{"Game Reset (the Cartridge)", NULL, cv ? OSD_ITEM_LABEL : 0, M_GAME},
 			{"", NULL, OSD_ITEM_LABEL, -1},

@@ -156,7 +156,7 @@ static const char *without_extension(const char *name, const char *end)
 /* The name of the cartridge, or else of the disk in drive 1 or the data pack:
    in lower case letters, digits and hyphens; "adam" or "colecovision" without
    any. An ADAM that isn't running its cartridge is named after the disk. */
-static void make_label(char label[BMADAM_CAPTURE_LABEL_MAX])
+void bmadam_media_label(char label[BMADAM_CAPTURE_LABEL_MAX])
 {
 	int cv = adam_is_colecovision();
 	const char *path = cv || adam_game_mode() ? adam_cartridge_path() : "";
@@ -204,13 +204,13 @@ static unsigned capture_number(const char *name)
 }
 
 /* One more than the highest number in the folder, or 0 if it can't be read. */
-static unsigned next_number(const char *folder)
+unsigned bmadam_next_file_number(const char *folder)
 {
 	unsigned highest = 0;
 	struct dirent *e;
 	DIR *dir = opendir(folder);
 	if (dir == NULL) {
-		printf("Screen capture: cannot open %s: %s\n", folder, strerror(errno));
+		printf("Cannot open %s: %s\n", folder, strerror(errno));
 		return 0;
 	}
 	while ((e = readdir(dir)) != NULL) {
@@ -243,14 +243,14 @@ static int save_capture(char name[BMADAM_CAPTURE_FILENAME_MAX])
 		return FALSE;
 	}
 	/* The folder is read each time: the web UI can change it. */
-	number = next_number(folder);
+	number = bmadam_next_file_number(folder);
 	if (number == 0)
 		return FALSE;
 	if (number > BMADAM_CAPTURE_NUMBER_MAX) {
 		printf("Screen capture: no numbers left in %s\n", folder);
 		return FALSE;
 	}
-	make_label(label);
+	bmadam_media_label(label);
 	snprintf(name, BMADAM_CAPTURE_FILENAME_MAX, "%0*u-%s.png",
 	         BMADAM_CAPTURE_NUMBER_WIDTH, number, label);
 	snprintf(path, sizeof path, "%s/%s", folder, name);

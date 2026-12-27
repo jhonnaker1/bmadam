@@ -39,6 +39,11 @@ int bmadam_request_screen_capture(void);
 enum bmadam_capture_result
 bmadam_screen_capture_result(char name[BMADAM_CAPTURE_FILENAME_MAX], int timeout);
 
+/* For other numbered files (printer.c): one more than the highest number in
+   FOLDER, or 0 if it can't be read; and the name of what is running. */
+unsigned bmadam_next_file_number(const char *folder);
+void bmadam_media_label(char label[BMADAM_CAPTURE_LABEL_MAX]);
+
 #ifdef __cplusplus
 }
 #endif

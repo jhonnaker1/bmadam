@@ -114,9 +114,10 @@ export const autostart = (vol, path) =>
 // What is in the drives and the cartridge slot: [{slot, connected, vol, path}].
 export const getMedia = async () => (await getJson("/api/media")).media || [];
 
-// Slots "1" to "4" are the disk drives, "5" the data drive, "6" the cartridge's.
+// Slots "1" to "4" are the disk drives, "5" and "6" the data drives, "7" the
+// cartridge's.
 export const slotName = (slot) =>
-  slot === "6" ? "Cartridge" : slot === "5" ? "Data Drive" : "Drive " + slot;
+  slot === "7" ? "Cartridge" : slot > "4" ? "Data Drive " + (slot - 4) : "Drive " + slot;
 
 // Put something in a slot, or take it out, without a reboot.
 export const insertMedia = (slot, vol, path) =>

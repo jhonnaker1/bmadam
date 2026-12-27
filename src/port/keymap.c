@@ -41,6 +41,7 @@ static int lock;                  /* the LOCK key */
 static int held_usage;            /* the key repeating, 0 for none */
 static uint8_t held_code;
 static double next_repeat;
+static int repeats_sent;
 static int arrows;                /* arrows held: 1 up, 2 right, 4 down, 8 left */
 
 /* The US keyboard's digits and signs, without and with Shift, from the
@@ -214,7 +215,13 @@ void bmadam_key_repeat(void)
 		held_code = (uint8_t) arrow_code();
 	if (held_code != 0)
 		adam_key(held_code);
+	repeats_sent++;
 	next_repeat = now + REPEAT_RATE;
+}
+
+int bmadam_key_repeats(void)
+{
+	return repeats_sent;
 }
 
 void bmadam_release_keys(void)

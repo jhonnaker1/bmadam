@@ -76,23 +76,39 @@ static void image(const char *path, int drive, int node, int blocks, int interle
 	memset(file, 0, sizeof file);
 }
 
-/* A second data pack drive isn't there, whatever is in the first. */
-static void second_tape(const char *path)
+/* The two data pack drives are apart, and an empty one says so. */
+static void second_tape(void)
 {
-	uint8_t block[1024] = {0};
-	adam_media_insert(ADAM_TAPE_DRIVE, path);
+	uint8_t one[1024], two[1024], back[1024];
+	memset(one, 1, sizeof one);
+	memset(two, 2, sizeof two);
+	adam_media_insert(ADAM_TAPE_DRIVE, "test.ddp");
 	check(drive_status(NULL, 8) == ADAMCORE_BLOCK_OK
-	      && drive_status(NULL, ADAMCORE_BLOCK_TAPE2) == ADAMCORE_BLOCK_NO_DRIVE
-	      && drive_read(NULL, ADAMCORE_BLOCK_TAPE2, 1, block) == ADAMCORE_BLOCK_NO_DRIVE
-	      && drive_write(NULL, ADAMCORE_BLOCK_TAPE2, 1, block) == ADAMCORE_BLOCK_NO_DRIVE,
-	      "no second data pack drive");
+	      && drive_status(NULL, ADAMCORE_BLOCK_TAPE2) == ADAMCORE_BLOCK_NO_MEDIA
+	      && drive_read(NULL, ADAMCORE_BLOCK_TAPE2, 1, back) == ADAMCORE_BLOCK_NO_MEDIA
+	      && drive_write(NULL, ADAMCORE_BLOCK_TAPE2, 1, two) == ADAMCORE_BLOCK_NO_MEDIA,
+	      "the second data pack drive is empty");
+	adam_media_insert(ADAM_TAPE_DRIVE_2, "test2.ddp");
+	drive_write(NULL, 8, 5, one);
+	drive_write(NULL, ADAMCORE_BLOCK_TAPE2, 5, two);
+	check(drive_read(NULL, 8, 5, back) == ADAMCORE_BLOCK_OK && memcmp(back, one, 1024) == 0
+	      && drive_read(NULL, ADAMCORE_BLOCK_TAPE2, 5, back) == ADAMCORE_BLOCK_OK
+	      && memcmp(back, two, 1024) == 0, "each data pack drive has its own");
 	adam_media_insert(ADAM_TAPE_DRIVE, NULL);
+	check(drive_status(NULL, 8) == ADAMCORE_BLOCK_NO_MEDIA
+	      && drive_status(NULL, ADAMCORE_BLOCK_TAPE2) == ADAMCORE_BLOCK_OK,
+	      "ejecting the first leaves the second");
+	settings.fujinet_port = 9997;
+	check(drive_status(NULL, 8) == ADAMCORE_BLOCK_NO_DRIVE, "an empty one is left to FujiNet");
+	settings.fujinet_port = 0;
+	adam_media_insert(ADAM_TAPE_DRIVE_2, NULL);
 }
 
 int main(void)
 {
 	image("test.dsk", 0, 4, 160, TRUE);
 	image("test.ddp", ADAM_TAPE_DRIVE, 8, 256, FALSE);
-	second_tape("test.ddp");
+	image("test2.ddp", ADAM_TAPE_DRIVE_2, ADAMCORE_BLOCK_TAPE2, 256, FALSE);
+	second_tape();
 	return failed != 0;
 }

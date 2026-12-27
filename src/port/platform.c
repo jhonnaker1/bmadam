@@ -33,6 +33,7 @@
 #include "../host.h"
 #include "bmadam.h"
 #include "osd.h"
+#include "printer.h"
 #include "adam_machine.h"
 #include "profiles.h"
 #include "../update/update.h"
@@ -218,10 +219,12 @@ const char *bmadam_machine_name(int colecovision)
 
 static char error_text[160];
 
-/* The drive's setting in bmadam.cfg: disk1 to disk4, datapack. */
+/* The drive's setting in bmadam.cfg: disk1 to disk4, datapack, datapack2. */
 static const char *media_setting(int drive)
 {
-	static const char *const names[ADAM_DRIVES] = {"disk1", "disk2", "disk3", "disk4", "datapack"};
+	static const char *const names[ADAM_DRIVES] = {
+		"disk1", "disk2", "disk3", "disk4", "datapack", "datapack2"
+	};
 	return drive >= 0 && drive < ADAM_DRIVES ? names[drive] : "";
 }
 
@@ -247,6 +250,7 @@ static int start_machine(void)
 	/* FujiNet-PC connects to an ADAM (a ColecoVision has no AdamNet). */
 	s.fujinet_port = !s.colecovision && bmadam_setting_on("fujinet", FALSE)
 	                 ? host_option_int("fujinet_port", 9997) : 0;
+	s.printer = bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL;
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;
 	for (d = 0; d < ADAM_DRIVES; d++) {
@@ -273,8 +277,16 @@ static void publish_media(void);
 void bmadam_restart_machine(void)
 {
 	bmadam_release_keys();
+	bmadam_new_program();
+	bmadam_printer_finish();
 	if (start_machine() != 0)
 		osd_message(error_text, TRUE);
+}
+
+void bmadam_printer_changed(void)
+{
+	bmadam_printer_finish();
+	adam_set_printer(bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL);
 }
 
 /* The other profile's cartridge and media go first: start_machine() puts the
@@ -283,6 +295,8 @@ void bmadam_profile_changed(void)
 {
 	int d;
 	bmadam_release_keys();
+	bmadam_new_program();
+	bmadam_printer_finish();
 	for (d = 0; d < ADAM_DRIVES; d++)
 		adam_media_insert(d, NULL);
 	adam_cartridge_insert(NULL);
@@ -296,17 +310,23 @@ void bmadam_profile_changed(void)
 void bmadam_power_cycle(void)
 {
 	bmadam_release_keys();
+	bmadam_new_program();
+	bmadam_printer_finish();
 	adam_reset(FALSE, TRUE);
 }
 
 void bmadam_reset(int game)
 {
 	bmadam_release_keys();
+	bmadam_new_program();
+	bmadam_printer_finish();
 	adam_reset(game, FALSE);
 }
 
 int bmadam_set_cartridge(const char *path)
 {
+	/* The machine is reset or switched off. */
+	bmadam_printer_finish();
 	if (path == NULL) {
 		adam_cartridge_insert(NULL);
 		bmadam_save_setting("cartridge", "");
@@ -443,7 +463,7 @@ static const char *image_path(const char *path)
 }
 
 /* The web UI's "start this file": a cartridge goes in the slot and starts;
-   a disk goes in drive 1, or a data pack in the data drive, and the ADAM
+   a disk goes in drive 1, or a data pack in data drive 1, and the ADAM
    starts from it (its computer reset). */
 static void autostart(const char *path)
 {
@@ -480,7 +500,8 @@ static void autostart(const char *path)
 static char media_path[BMADAM_MEDIA_SLOTS][BMADAM_MEDIA_PATH_MAX];
 static int drives_connected;
 static char media_lock;
-_Static_assert(BMADAM_SLOT_DATA_DRIVE == ADAM_TAPE_DRIVE && BMADAM_SLOT_CARTRIDGE == ADAM_DRIVES,
+_Static_assert(BMADAM_SLOT_DATA_DRIVE == ADAM_TAPE_DRIVE
+               && BMADAM_SLOT_DATA_DRIVE_2 == ADAM_TAPE_DRIVE_2 && BMADAM_SLOT_CARTRIDGE == ADAM_DRIVES,
                "web_media.h's slots");
 
 static void lock_media(void)
@@ -555,7 +576,7 @@ static enum bmadam_media_result change_media(int slot, const char *path)
 		return BMADAM_MEDIA_DONE;
 	}
 	if (slot == BMADAM_SLOT_CARTRIDGE ? !is_cartridge(path)
-	    : !has_ext(path, slot == BMADAM_SLOT_DATA_DRIVE ? ".ddp" : ".dsk")) {
+	    : !has_ext(path, slot >= BMADAM_SLOT_DATA_DRIVE ? ".ddp" : ".dsk")) {
 		printf("Web UI: %s doesn't go in there\n", path);
 		return BMADAM_MEDIA_WRONG_KIND;
 	}
@@ -679,6 +700,7 @@ int bmadam_pending_requests(void)
 static void power(int off)
 {
 	printf("%s\n", off ? "Shutting down" : "Rebooting");
+	bmadam_printer_finish();
 	sync_files();
 	host_tcp_close_all();
 	if (off)
@@ -843,6 +865,7 @@ void bmadam_main(void)
 		if (bmadam_read_input()) {
 			bmadam_release_keys();
 			bmadam_menu();
+			bmadam_drop_mouse();
 			apply_view();
 			bmadam_screen_copy(TRUE);
 			frame_due = 0.0;
@@ -883,6 +906,8 @@ void bmadam_main(void)
 			last_second = now;
 			frames_at_second = adam_frames();
 			match_display_rate();
+			bmadam_printer_poll();
+			bmadam_log_keys();
 			sync_files();
 			bmadam_check_usb_sticks();
 			publish_media();

@@ -10,7 +10,7 @@ into the roms folder (see roms/README.txt): OS7.ROM (the ColecoVision's
 BIOS), EOS.ROM and WRITER.ROM (the ADAM's), or MAME's adam set, unzipped.
 A ColecoVision needs only OS7.ROM.
 
-The ADAM starts SmartWriter. F12, Disks and Data Pack: a drive, Insert and
+The ADAM starts SmartWriter. F12, Disks and Data Packs: a drive, Insert and
 Start the ADAM from It, and choose a disk (.dsk, in disks) or a data pack
 (.ddp, in datapacks). F12, Cartridge: a cartridge (.col, .rom, .bin, in
 cartridges) starts. F12, Machine: Computer Reset (from the drives, or

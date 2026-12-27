@@ -45,7 +45,7 @@ still work, to copy them to the card.
 
 - **Coleco ADAM**: the computer. At power on, and at its **computer
   reset**, it starts from the first drive with something to start in it
-  (disk drives 1 to 4, then the data drive), or SmartWriter, its
+  (disk drives 1 to 4, then data drive 1), or SmartWriter, its
   electronic typewriter, if none has. Its **game reset** starts the
   cartridge, as a ColecoVision would. Super Games on data packs and disks,
   SmartBASIC and CP/M run on it.
@@ -60,14 +60,14 @@ The computer reset and the game reset are in the main menu too.
 
 ## Disks and data packs
 
-*Disks and Data Pack* in the menu has the five drives:
+*Disks and Data Packs* in the menu has the six drives:
 
 - **Disk drives 1 to 4**: disk images (`.dsk`), 160K for the ADAM's own
   drive, bigger for the later ones. Their sectors are 5:1 interleaved, as
   ADAM emulators and FujiNet keep them.
-- **The data drive**: data packs (`.ddp`), the ADAM's digital tapes: 256K,
-  read and written a block (1K) at a time, as fast as the ADAM asks
-  (there is no tape to wind).
+- **Data drives 1 and 2**: data packs (`.ddp`), the ADAM's digital
+  tapes: 256K, read and written a block (1K) at a time, as fast as the ADAM
+  asks (there is no tape to wind). The ADAM only starts from drive 1's.
 
 *Insert* puts one in; *Insert and Start the ADAM from It* also does the
 computer reset, so the ADAM starts from it. What is in the drives is kept
@@ -133,12 +133,12 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Item          | What it has |
 |---------------|-------------|
 | Cartridge     | Insert a cartridge (it starts), take it out |
-| Disks and Data Pack | Disk drives 1 to 4 and the data drive: insert, eject, start the ADAM from one |
+| Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one |
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
-| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the keyboard as hand controller 1 |
+| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the keyboard as hand controller 1, the printer |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
-| Hand Controllers | What hand controllers 1 and 2 are |
+| Hand Controllers | What hand controllers 1 and 2 are, and the mouse as a spinner |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, HDMI or the headphone jack |
 | Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet |
@@ -217,8 +217,34 @@ button, **Left Alt** or **Left Shift** the right one, the digits are the
 keypad, **-** its * and **=** its #.
 
 As the ADAM's keyboard, the digits, **-** and **=** still press hand
-controller 1's keypad keys as well, so games loaded from a disk or data
-pack that ask for a number on the keypad get it from the keyboard.
+controller 1's keypad keys in games loaded from a disk or data pack, which
+ask for a number on the keypad and don't read the keyboard. Programs that
+read the keyboard, such as SmartWriter, get only the key.
+
+### The mouse as a spinner
+
+Some ColecoVision games are steered with a wheel or roller, not a stick:
+the driving controller's steering wheel, the Super Action Controller's
+speed roller, and the roller controller, a trackball. A USB mouse can be
+any of them. *Hand Controllers*, *Mouse* sets which:
+
+- **Steering Wheel**: the driving controller, for *Turbo*. Moving the mouse
+  left and right steers, and its left button (or hand controller 1's) is the
+  pedal. The wheel takes hand controller 1's place, so the keypad and stick
+  of the keyboard or gamepad that is hand controller 1 are hand controller
+  2's: press **1** to **4** to start, and up and down change gear.
+- **Spinner 1** or **Spinner 2**: the speed roller of hand controller 1 or
+  2, for games for the Super Action Controller such as *Victory*.
+- **Roller Controller**: the trackball, for *Slither*. Left and right turn
+  hand controller 1's, up and down hand controller 2's.
+- **Not Used** (the default). A spinner interrupts the game's program each
+  time it turns, so choose one only for games made for it.
+
+The mouse's left and right buttons are that hand controller's left and
+right buttons (hand controller 1's with the wheel or roller controller). *Mouse
+Speed* sets how far it turns, and *Mouse Turns the Other Way* is for a game
+that goes the wrong way. The hand controller still works as well, for its
+stick and keypad. Each profile has its own mouse settings.
 
 **Joysticks on the GPIO header**: set `gpio_joysticks=1` in `cmdline.txt`,
 then reboot. The wiring is BMC64's "GPIO Config 1". The pins are active low
@@ -251,6 +277,27 @@ display, with bars above and below.
 *Video*, *Colours* chooses the TMS9928A's colours: as its data sheet has
 them, black and white, stronger ones, or a green monitor's. *Show Disk
 Activity* shows a light at the bottom left while a drive is used.
+
+## Printer
+
+What the ADAM prints is saved on the card as text files, in the `printouts`
+folder: `000001-smartbasic.txt` and so on, numbered and named as the screen
+captures are. A message shows the file's name when a printout starts. Get
+them from the web UI's *Files*, or from the card.
+
+SmartWriter prints as you type while it is an electronic typewriter (how
+the ADAM starts); as a word processor, **PRINT** (Page Down) prints the
+page. In SmartBASIC, `PR#1` sends what is shown to the printer too, and
+`PR#0` stops it.
+
+A printout ends, and the next one is a new file, after a minute in which
+nothing is printed, when the ADAM is reset or switched off, or with
+*Machine*, *Start a New Printout*. The file is plain text: underlining and
+bold aren't in it, and superscripts and subscripts are on lines of their
+own.
+
+*Machine*, *Printer* switches it off. With FujiNet on, the printer is
+FujiNet's.
 
 ## FujiNet
 
@@ -321,7 +368,7 @@ The web UI has:
   Down** (the Pi halts; switch it off, then on again to restart; a Pi 400
   switches itself off, and its power key starts it again), and **Disable
   Web UI** until the next reboot. *Drives and Cartridge* shows what is in
-  the disk drives, the data drive and the cartridge slot, with a button to
+  the disk drives, the data drives and the cartridge slot, with a button to
   eject each (ejecting the cartridge switches the machine off and on).
 - **Profiles**: switch the machine to another profile, make a new one,
   rename and delete them (see [Profiles](#profiles)).
@@ -334,11 +381,11 @@ The web UI has:
   while a stick is plugged in; reload the page after plugging one in);
   upload (or drag and drop) files into a folder, download, rename, delete,
   and create folders. Clicking a disk image or data pack **starts it**: it
-  goes in disk drive 1 (or the data drive) and the ADAM starts from it; a
+  goes in disk drive 1 (or data drive 1) and the ADAM starts from it; a
   cartridge goes in the slot and starts. **Insert in Drive 1** to **Drive
-  4** in a disk image's *Actions* menu, or **Insert in Data Drive** in a
-  data pack's, puts it in while the ADAM goes on running (a disk in another
-  drive is moved).
+  4** in a disk image's *Actions* menu, or **Insert in Data Drive
+  1** or **2** in a data pack's, puts it in while the ADAM goes on running
+  (one that is in another drive is moved).
   `cmdline.txt`, `config.txt`, `bmadam.cfg` and
   `wpa_supplicant.conf` can be **edited** in the browser; changes take
   effect after a reboot, and the previous version is kept as `.bak`.
@@ -374,11 +421,15 @@ edited from the web UI.
 | `sgm`               | `0`, `1`                     | `1`      | The ColecoVision's Super Game Module (Machine) |
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
-| `datapack`          | path                         | none     | The data pack in the data drive |
+| `datapack`, `datapack2` | path                     | none     | The data packs in data drives 1 and 2 |
 | `keyboard_controller` | `0`, `1`                   | `0`      | The keyboard is hand controller 1 (F11) |
 | `fujinet`           | `0`, `1`                     | `0`      | FujiNet-PC can connect (Network, FujiNet; see FujiNet) |
 | `fujinet_port`      | 1 to 65535                   | `9997`   | The port FujiNet-PC connects to (Network, FujiNet Port) |
 | `joy1`, `joy2`      | `pad1`, `pad2`, `gpio1`, `gpio2`, `none` | `pad1`, `pad2` | What hand controllers 1 and 2 are (Hand Controllers) |
+| `mouse`             | `none`, `wheel`, `spinner1`, `spinner2`, `roller` | `none` | The USB mouse as a spinner (Hand Controllers, Mouse) |
+| `mouse_speed`       | `slow`, `normal`, `fast`     | `normal` | How fast it turns (Mouse Speed) |
+| `mouse_reverse`     | `0`, `1`                     | `0`      | It turns the other way (Mouse Turns the Other Way) |
+| `printer`           | `0`, `1`                     | `1`      | What is printed is saved in `printouts` (Machine, Printer) |
 | `aspect`            | number                       | `1.0`    | Multiplies the width of the picture |
 | `disk_activity`     | `0`, `1`                     | `1`      | The disk light (Video, Show Disk Activity) |
 | `scale`             | 0.1 to 1.0                   | `1.0`    | Height of the picture as a fraction of the screen (Video, Screen Size; less for a TV that cuts off the edges) |
@@ -427,7 +478,7 @@ the media in the drives, devices coming and going, and network status. Choose wh
 found.
 
 **The ADAM starts SmartWriter, not the disk**: the disk has nothing to
-start (a data disk), or isn't an ADAM disk image. *Disks and Data Pack*
+start (a data disk), or isn't an ADAM disk image. *Disks and Data Packs*
 shows what is in each drive.
 
 **A game asks for a number and the keyboard does nothing**: games read the

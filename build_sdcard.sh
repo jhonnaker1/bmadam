@@ -186,8 +186,8 @@ folder_readme() {
     mkdir -p "$STAGING_DIR/$1"
     printf '%s\r\n' "$2" > "$STAGING_DIR/$1/README.txt"
 }
-folder_readme disks      "Disk images (.dsk) for disk drives 1 to 4. Insert them from the menu (F12, Disks and Data Pack), or start one from the web UI; the computer reset starts the ADAM from drive 1."
-folder_readme datapacks  "Data packs, the ADAM's tapes (.ddp), for the data drive. Insert them from the menu (F12, Disks and Data Pack), or start one from the web UI."
+folder_readme disks      "Disk images (.dsk) for disk drives 1 to 4. Insert them from the menu (F12, Disks and Data Packs), or start one from the web UI; the computer reset starts the ADAM from drive 1."
+folder_readme datapacks  "Data packs, the ADAM's tapes (.ddp), for data drives 1 and 2. Insert them from the menu (F12, Disks and Data Packs), or start one from the web UI."
 folder_readme cartridges "ColecoVision cartridges (.col, .rom, .bin), up to 1 MB (MegaCart). Insert them from the menu (F12, Cartridge) or start one from the web UI."
 # The ROMs: Coleco's are copyrighted, so the user copies them here
 # (docs/ROMS.txt says which).

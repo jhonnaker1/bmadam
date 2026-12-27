@@ -33,8 +33,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - Emulates the **Coleco ADAM** (EOS, SmartWriter, and what starts from its
   drives) and the **ColecoVision**, each with or without the Opcode Super
   Game Module, with adamcore's Z80, TMS9928A video and SN76489 sound
-- Disk drives 1 to 4 (`.dsk` images) and the data drive (`.ddp` data
-  packs), read and written as the ADAM does: the computer reset starts the
+- Disk drives 1 to 4 (`.dsk` images) and data drives 1 and 2 (`.ddp`
+  data packs), read and written as the ADAM does: the computer reset starts the
   ADAM from them, as the real one does, or SmartWriter
 - ColecoVision cartridges (`.col`, `.rom`, `.bin`), including the big
   bank switched (MegaCart) homebrew games up to 1 MB
@@ -44,12 +44,15 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
   gamepads or joysticks wired to the GPIO header as the hand controllers,
   with the keypad on the gamepad's buttons or the numeric keypad; or the
   keyboard as hand controller 1 (F11)
+- A USB mouse as the steering wheel, speed roller or roller controller of
+  the games made for one
+- What the ADAM prints, saved as text files on the card
 - Profiles: more than one ADAM or ColecoVision on the card, each with its
   own cartridge, disks and controllers, switched without a reboot
 - Screen captures (Shift+F12), saved on the card
 - Updates itself from a release zip, keeping your files
 - No shutdown needed: just switch it off
-- A menu (F12): cartridge, disks and data pack, the reset switches, ADAM
+- A menu (F12): cartridge, disks and data packs, the reset switches, ADAM
   or ColecoVision, the hand controllers, video, sound and network
 - Optional Ethernet or Wi-Fi with BMC64's web UI: manage the SD card from a
   browser, start and change disks, data packs and cartridges
@@ -67,7 +70,7 @@ BIOS. See [docs/ROMS.txt](docs/ROMS.txt).
 
 ## The drives
 
-The ADAM's disk drives and data drive are devices on AdamNet, its network
+The ADAM's disk drives and data drives are devices on AdamNet, its network
 of peripherals. adamcore leaves them to a FujiNet; BMAdam adds them to it
 (a patch, [src/patches](src/patches/README.md)), serving the blocks
 from image files on the card: `.dsk` disk images as ADAM emulators and
@@ -96,7 +99,7 @@ the CRT effect and smooth scaling are drawn by the 3D GPU. See
    packs and cartridges to the `disks`, `datapacks` and `cartridges`
    folders.
 4. Boot the Pi with a USB keyboard connected: the ADAM starts SmartWriter.
-   Press **F12** for the menu: *Disks and Data Pack* puts a disk or data
+   Press **F12** for the menu: *Disks and Data Packs* puts a disk or data
    pack in and starts the ADAM from it, *Cartridge* starts a cartridge,
    *Machine* makes it a ColecoVision.
 

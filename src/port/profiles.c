@@ -176,7 +176,8 @@ static int write_active(const char *id)
 /* The settings a profile has of its own: the machine's. */
 static const char *const keys[] = {
 	"colecovision", "sgm", "cartridge", "disk1", "disk2", "disk3", "disk4", "datapack",
-	"joy1", "joy2", "keyboard_controller", "palette"
+	"datapack2", "joy1", "joy2", "keyboard_controller", "mouse", "mouse_reverse",
+	"mouse_speed", "palette"
 };
 #define N_KEYS ((int) (sizeof keys / sizeof keys[0]))
 #define VALUE_MAX 512
@@ -587,7 +588,8 @@ static void add_media(const struct settings *s)
 {
 	static const char *const names[][2] = {
 		{"cartridge", "Cartridge"}, {"disk1", "Drive 1"}, {"disk2", "Drive 2"},
-		{"disk3", "Drive 3"}, {"disk4", "Drive 4"}, {"datapack", "Data Drive"}
+		{"disk3", "Drive 3"}, {"disk4", "Drive 4"}, {"datapack", "Data Drive 1"},
+		{"datapack2", "Data Drive 2"}
 	};
 	int i, n = 0;
 	for (i = 0; i < (int) (sizeof names / sizeof names[0]); i++) {

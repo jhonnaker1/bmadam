@@ -26,8 +26,8 @@
  *   <frame> webui <reboot|coldstart|capture>  a request from the web UI
  *   <frame> capture-result [timeout]  what the web UI gets for its capture
  *   <frame> run <path>             the web UI starts a file
- *   <frame> media <1-6> [path]     the web UI puts a disk (1-4), data pack (5)
- *                                  or cartridge (6) in, or takes it out
+ *   <frame> media <1-7> [path]     the web UI puts a disk (1-4), data pack (5
+ *                                  and 6) or cartridge (7) in, or takes it out
  *   <frame> media-result [timeout] what the web UI gets for that
  *   <frame> slots                  what the web UI shows in them
  *   <frame> quit                   end the test
