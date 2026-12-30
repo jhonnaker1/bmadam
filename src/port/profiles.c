@@ -175,9 +175,9 @@ static int write_active(const char *id)
 
 /* The settings a profile has of its own: the machine's. */
 static const char *const keys[] = {
-	"colecovision", "sgm", "cartridge", "disk1", "disk2", "disk3", "disk4", "datapack",
-	"datapack2", "joy1", "joy2", "keyboard_controller", "mouse", "mouse_reverse",
-	"mouse_speed", "palette"
+	"clock", "colecovision", "columns80", "sgm", "cartridge", "disk1", "disk2", "disk3", "disk4", "datapack",
+	"datapack2", "joy1", "joy2", "keyboard_controller", "memory_expander", "mouse",
+	"mouse_reverse", "mouse_speed", "palette", "super_action1", "super_action2"
 };
 #define N_KEYS ((int) (sizeof keys / sizeof keys[0]))
 #define VALUE_MAX 512

@@ -8,7 +8,8 @@
  *
  * From BMAtariST; the files' names and the web UI's requests are BMA800XL's.
  * The TMS9928A has 16 colours, so two pixels fit in a byte and the whole picture
- * in 134 KB: the PNGs are written without compression, which needs no zlib.
+ * in 134 KB (an 80-column unit's in 157): the PNGs are written without
+ * compression, which needs no zlib.
  *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
@@ -31,16 +32,12 @@
 
 /* ---- PNG ---------------------------------------------------------------------- */
 
-/* Each of the ADAM's pixels is SCALE x SCALE, as on the display. */
-#define SCALE 2
-#define PNG_W (BMADAM_PICTURE_W * SCALE)
-#define PNG_H (BMADAM_PICTURE_H * SCALE)
 /* A line: its filter byte (0: none), then two pixels to a byte. */
-#define LINE_BYTES (1 + PNG_W / 2)
-#define RAW_BYTES (LINE_BYTES * PNG_H)
+#define LINE_BYTES_MAX (1 + BMADAM_CAPTURE_W / 2)
+#define RAW_BYTES_MAX (LINE_BYTES_MAX * BMADAM_FB_H)
 /* Deflate's stored blocks hold up to 65535 bytes, after 5 of their own. */
 #define BLOCK_BYTES 65535
-#define BLOCKS ((RAW_BYTES + BLOCK_BYTES - 1) / BLOCK_BYTES)
+#define BLOCKS_MAX ((RAW_BYTES_MAX + BLOCK_BYTES - 1) / BLOCK_BYTES)
 
 static void put32(uint8_t *p, uint32_t v)
 {
@@ -81,24 +78,20 @@ static int write_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t 
 
 /* The picture's lines, two pixels to a byte, as an uncompressed zlib stream.
    Returns its size, or 0 if there is no picture. */
-static uint32_t pack_picture(uint8_t *out)
+static uint32_t pack_picture(uint8_t *out, int w, int h)
 {
-	uint8_t pixels[BMADAM_PICTURE_W], line[LINE_BYTES];
-	uint32_t a = 1, b = 0, left = RAW_BYTES, block = 0;
+	uint8_t line[LINE_BYTES_MAX];
+	int y, i, line_bytes = 1 + w / 2;
+	uint32_t a = 1, b = 0, left = (uint32_t) (line_bytes * h), block = 0;
 	uint8_t *p = out;
-	int y, x, i;
 
 	*p++ = 0x78;    /* zlib's header */
 	*p++ = 0x01;
-	for (y = 0; y < PNG_H; y++) {
-		if (y % SCALE == 0) {
-			if (!bmadam_screen_line(y / SCALE, pixels))
-				return 0;
-			line[0] = 0;
-			for (x = 0; x < BMADAM_PICTURE_W; x++)
-				line[1 + x] = (uint8_t) ((pixels[x] & 15) * 0x11);
-		}
-		for (i = 0; i < LINE_BYTES; i++) {
+	line[0] = 0;
+	for (y = 0; y < h; y++) {
+		if (!bmadam_screen_line(y, line + 1))
+			return 0;
+		for (i = 0; i < line_bytes; i++) {
 			if (block == 0) {
 				block = left < BLOCK_BYTES ? left : BLOCK_BYTES;
 				left -= block;
@@ -117,20 +110,23 @@ static uint32_t pack_picture(uint8_t *out)
 	put32(p, b << 16 | a);          /* Adler-32 */
 	return p + 4 - out;
 }
-_Static_assert(SCALE == 2, "pack_picture(): two pixels of the same colour to a byte");
 
 static int write_png(FILE *f)
 {
 	static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-	static uint8_t packed[2 + BLOCKS * 5 + RAW_BYTES + 4];
+	static uint8_t packed[2 + BLOCKS_MAX * 5 + RAW_BYTES_MAX + 4];
 	uint8_t header[13], palette[16][3];
-	uint32_t size = pack_picture(packed);
+	uint32_t size;
+	double aspect;
+	int w, h;
 
+	bmadam_screen_view(&w, &h, &aspect);
+	size = pack_picture(packed, w, h);
 	if (size == 0)
 		return FALSE;
 	bmadam_screen_palette(palette);
-	put32(header, PNG_W);
-	put32(header + 4, PNG_H);
+	put32(header, (uint32_t) w);
+	put32(header + 4, (uint32_t) h);
 	header[8] = 4;          /* bits */
 	header[9] = 3;          /* with a palette */
 	header[10] = header[11] = header[12] = 0;
@@ -229,7 +225,7 @@ static int save_capture(char name[BMADAM_CAPTURE_FILENAME_MAX])
 {
 	char folder[256], path[256 + BMADAM_CAPTURE_FILENAME_MAX];
 	char label[BMADAM_CAPTURE_LABEL_MAX];
-	uint8_t line[BMADAM_PICTURE_W];
+	uint8_t line[BMADAM_CAPTURE_W / 2];
 	unsigned number;
 	int written, closed;
 	FILE *f;

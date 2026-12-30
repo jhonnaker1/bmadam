@@ -56,6 +56,44 @@ still work, to copy them to the card.
 which many homebrew games need: on a ColecoVision its memory and sound
 chip, on an ADAM its sound chip (the ADAM has the memory already).
 
+*Memory Expander* is the memory card in the ADAM's third slot: Coleco's 64K,
+or one of the later 256K, 512K, 1MB and 2MB cards. It takes programs that
+know the bigger cards: TDOS and versions of CP/M changed for them (their RAM
+disk grows to 990K) and PowerPAINT (up to 512K). Coleco's own CP/M 2.2
+uses 64K of any. 1MB is the most to choose for a RAM disk: with 2MB a CP/M
+tried here got its free space wrong. Choosing another size switches the ADAM
+off and on, so a RAM disk is lost; a computer reset keeps it.
+
+*Clock Card (Eve SS-CC)* is the clock of Eve Electronics' speech and clock
+card, on by default, for the ADAM programs that look for one. TDOS does: install
+it (`40TDOS45`) with the card in, and its `DATE` program shows the date and time.
+So do Eve's and Orphanware's own clock programs. (Those two count the days of the
+week differently: with Orphanware's, set the day with its *WEEK DAY* first.)
+The clock has the network's time (set `timezone`, see Networking and the web UI). Without a
+network it starts at 1 January 2026, and a time a program sets lasts until the Pi
+is switched off.
+
+The card speaks as well, if its speech chip's ROM is in the `roms` folder (see
+[ROMS.txt](ROMS.txt)): with Eve's own programs, ADAMtalk and others. Without
+the ROM they run, but say nothing. The chip goes on with its last sound until a
+program gives it a pause, and some don't: Eve's clock program leaves an *s*
+sounding after the time. Its next words, or a reset, end it.
+
+*80-Column Unit* connects one of the 80-column displays made for the ADAM, for
+software written for them: Orphanware's or Eve Electronics' VD-MB. They
+are terminals (they do what a Heath H19 does) with a screen of their own, 80
+columns by 24 lines and a 25th, beside the ADAM's. BMAdam shows one of the two:
+the ADAM's after a reset, the unit's as soon as a program sends it something.
+**Shift+F11** switches between them. It has no effect on SmartWriter, SmartBASIC
+or games, which only know the ADAM's screen.
+
+TDOS, the CP/M for the ADAM, works in 80 columns: from a TDOS disk run `80OBS45`
+(Orphanware) or `80EVE45` (Eve) and answer its questions, each with Return. The
+disk it writes starts in 80 columns with that unit connected. It needs *yes* to
+the SmartKeys on line 25 to show them. Programs that ask for a terminal want
+Heath H19, H89 or Zenith Z19. The unit's ANSI mode and its own keyboard aren't
+there: the ADAM's keyboard is used.
+
 The computer reset and the game reset are in the main menu too.
 
 ## Disks and data packs
@@ -72,6 +110,19 @@ The computer reset and the game reset are in the main menu too.
 *Insert* puts one in; *Insert and Start the ADAM from It* also does the
 computer reset, so the ADAM starts from it. What is in the drives is kept
 in `bmadam.cfg` and in again at the next start.
+
+*New Blank Disk* and *New Blank Data Pack*, in a drive's menu, make an empty
+one to save to: choose its size and type its name. It goes in the card's `disks`
+or `datapacks` folder and into the drive, ready to use, with nothing to format:
+
+- **Disk** (160K, 320K or 720K) and **Data Pack** (256K) are for SmartWriter,
+  SmartBASIC, SmartLOGO and the ADAM's other programs. 160K is Coleco's own
+  size, which everything knows. The name is the volume's too, up to 11
+  characters of it
+- **CP/M Disk** and **CP/M Data Pack** are for CP/M: they're empty, and don't
+  start CP/M by themselves
+
+The web UI's Files page makes them as well (*New disk*), in the folder it shows.
 
 Loose files (SmartBASIC programs, CP/M programs) must be on a disk image
 to be used: copy them to one with an ADAM tool on a PC.
@@ -136,7 +187,7 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one |
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
-| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the keyboard as hand controller 1, the printer |
+| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the 80-column unit, the keyboard as hand controller 1, the printer |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are, and the mouse as a spinner |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
@@ -173,6 +224,7 @@ table in Coleco's ADAM Technical Reference Manual):
 | Shift                | SHIFT (with the keys above too)          |
 | Ctrl                 | CONTROL (also with 2, 6, `[`, `]`, `\`, `^` and Delete, as in Coleco's table) |
 | F11                  | Not the ADAM's: switches the keyboard to hand controller 1 and back |
+| Shift+F11            | Not the ADAM's: the 80-column unit's screen, or the ADAM's (see [ADAM or ColecoVision](#adam-or-colecovision)) |
 | F12                  | BMAdam's menu                            |
 
 Keys repeat while held, the ones the ADAM's do.
@@ -220,6 +272,25 @@ As the ADAM's keyboard, the digits, **-** and **=** still press hand
 controller 1's keypad keys in games loaded from a disk or data pack, which
 ask for a number on the keypad and don't read the keyboard. Programs that
 read the keyboard, such as SmartWriter, get only the key.
+
+### The Super Action Controller
+
+Some games, such as *Super Action Baseball*, *Rocky*, *Front Line* and *Spy
+Hunter*, are for Coleco's Super Action Controller, which has four buttons and
+a speed roller. *Hand Controllers*, *1 Is a Super Action Controller* (or *2
+Is*) gives that hand controller the other two buttons. Each profile has its
+own setting.
+
+| Super Action Controller | Gamepad  | Keyboard (as hand controller 1) |
+|-------------------------|----------|---------------------------------|
+| First button            | A        | Space, Left Ctrl                |
+| Second button           | B        | Left Alt, Left Shift            |
+| Third button            | X        | Z                               |
+| Fourth button           | Y        | X                               |
+| 1, * and #              | Start, L, R | the digits, - and =          |
+
+The first two are an ordinary hand controller's left and right buttons. The
+speed roller is a USB mouse (below).
 
 ### The mouse as a spinner
 
@@ -272,7 +343,8 @@ filling a 4:3 screen as on a TV. `config.txt` sets the display to 720p at
 [PI4.md](PI4.md)), and each frame is shown on its own display refresh, so
 scrolling is smooth. Elsewhere a timer keeps the pace. On a display
 narrower than 4:3, such as a 5:4 monitor, the picture is as wide as the
-display, with bars above and below.
+display, with bars above and below. An 80-column unit's picture is 640x500,
+light grey on black, or green with the green monitor's colours.
 
 *Video*, *Colours* chooses the TMS9928A's colours: as its data sheet has
 them, black and white, stronger ones, or a green monitor's. *Show Disk
@@ -419,6 +491,9 @@ edited from the web UI.
 |---------------------|------------------------------|----------|--------------|
 | `colecovision`      | `0`, `1`                     | `0`      | A ColecoVision instead of an ADAM (Machine) |
 | `sgm`               | `0`, `1`                     | `1`      | The ColecoVision's Super Game Module (Machine) |
+| `memory_expander`   | `64`, `256`, `512`, `1024`, `2048` | `64` | The ADAM's memory expander, in K (Machine) |
+| `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
+| `columns80`         | `none`, `orphanware`, `eve`  | `none`   | The ADAM's 80-column unit (Machine) |
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
 | `datapack`, `datapack2` | path                     | none     | The data packs in data drives 1 and 2 |
@@ -426,6 +501,7 @@ edited from the web UI.
 | `fujinet`           | `0`, `1`                     | `0`      | FujiNet-PC can connect (Network, FujiNet; see FujiNet) |
 | `fujinet_port`      | 1 to 65535                   | `9997`   | The port FujiNet-PC connects to (Network, FujiNet Port) |
 | `joy1`, `joy2`      | `pad1`, `pad2`, `gpio1`, `gpio2`, `none` | `pad1`, `pad2` | What hand controllers 1 and 2 are (Hand Controllers) |
+| `super_action1`, `super_action2` | `0`, `1`        | `0`      | Hand controller 1 or 2 is a Super Action Controller (Hand Controllers) |
 | `mouse`             | `none`, `wheel`, `spinner1`, `spinner2`, `roller` | `none` | The USB mouse as a spinner (Hand Controllers, Mouse) |
 | `mouse_speed`       | `slow`, `normal`, `fast`     | `normal` | How fast it turns (Mouse Speed) |
 | `mouse_reverse`     | `0`, `1`                     | `0`      | It turns the other way (Mouse Turns the Other Way) |

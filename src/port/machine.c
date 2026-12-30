@@ -28,6 +28,9 @@
  * The printer is served the same way (adamcore_set_printer()), by printer.c,
  * unless FujiNet is on: then it is FujiNet's.
  *
+ * The clock is Eve Electronics' card (adamcore_set_clock()), with the
+ * network's time.
+ *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
  */
@@ -39,6 +42,7 @@
 
 #include "adamcore.h"
 #include "adamcore_debug.h"
+#include "h19.h"
 #include "machine.h"   /* adamcore's: its VDP and clocks, for the menu and tests */
 
 #include "../host.h"
@@ -324,6 +328,44 @@ void adam_media_flush(void)
 			fflush(drives[i].file);
 }
 
+/* ---- The clock card ------------------------------------------------------------ */
+
+/* Eve's clock goes by the network's time. Without a network it starts at the
+   start of 2026 when the Pi does, until a program sets it. What a program sets is
+   kept until the Pi is switched off, or the network first gives the time. */
+#define CLOCK_START 1767225600   /* 2026-01-01 00:00 */
+
+static int64_t clock_set_by;   /* seconds a program has moved it */
+static int clock_known;        /* the network has given the time */
+
+static int64_t clock_base(void)
+{
+	unsigned seconds;
+	if (!host_clock_local(&seconds))
+		return CLOCK_START + (int64_t) host_time();
+	if (!clock_known) {
+		clock_known = 1;
+		clock_set_by = 0;
+	}
+	return seconds;
+}
+
+static int64_t clock_get(void *ud)
+{
+	int64_t base = clock_base();
+	(void) ud;
+	return base + clock_set_by;
+}
+
+static void clock_set(void *ud, int64_t seconds)
+{
+	int64_t base = clock_base();
+	(void) ud;
+	clock_set_by = seconds - base;
+}
+
+static const adamcore_clock_ops clock_ops = {clock_get, clock_set};
+
 /* ---- The machine ------------------------------------------------------------- */
 
 int adam_start(const struct adam_settings *s)
@@ -341,6 +383,7 @@ int adam_start(const struct adam_settings *s)
 	cfg.start_machine = s->colecovision ? ADAMCORE_MACHINE_CV : ADAMCORE_MACHINE_ADAM;
 	cfg.palette = s->palette;
 	cfg.sgm = s->sgm;
+	cfg.memory_expander = s->memory_expander;
 	cfg.audio_rate = s->sound_rate ? (int) s->sound_rate : 48000;
 	cfg.boip_listen_port = s->fujinet_port;
 	cfg.boip_listen_addr = "0.0.0.0";
@@ -349,6 +392,8 @@ int adam_start(const struct adam_settings *s)
 		return -1;
 	adamcore_set_block_ops(core, &block_ops, NULL);
 	adam_set_printer(s->printer);
+	adam_set_clock(s->clock);
+	adam_set_columns80(s->columns80);
 	cart_install();
 	frames = 0;
 	return 0;
@@ -359,6 +404,92 @@ void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n))
 	settings.printer = printer;
 	if (core != NULL && settings.fujinet_port == 0)
 		adamcore_set_printer(core, printer, NULL);
+}
+
+void adam_set_clock(int on)
+{
+	settings.clock = on;
+	if (core == NULL)
+		return;
+	adamcore_set_clock(core, on ? &clock_ops : NULL, NULL);
+	if (on && settings.speech != NULL && !adam_is_colecovision()
+	    && !adamcore_set_speech_rom(core, settings.speech, 0x800))
+		printf("BMAdam: the speech ROM isn't an SP0256-AL2's\n");
+}
+
+/* ---- The 80-column unit --------------------------------------------------------- */
+
+static int showing80;         /* the display is the unit's */
+static int waiting80;         /* it will be, when something is sent to it */
+static unsigned bell_left;    /* samples of its bell still to sound */
+
+#define BELL_HZ     1000
+#define BELL_LEVEL  2500
+
+static void columns80_send(void *ud, uint8_t c)
+{
+	int events;
+	(void) ud;
+	h19_receive(c);
+	if (waiting80) {
+		waiting80 = FALSE;
+		showing80 = TRUE;
+	}
+	events = h19_events();
+	if (events & H19_SHOW_SELF)
+		showing80 = TRUE;
+	if (events & H19_SHOW_ADAM)
+		showing80 = FALSE;
+	if (events & H19_BELL)
+		bell_left = settings.sound_rate / 6;
+}
+
+static int columns80_receive(void *ud)
+{
+	(void) ud;
+	return h19_answer();
+}
+
+/* After a reset the display is the ADAM's. */
+static void columns80_wait(void)
+{
+	showing80 = FALSE;
+	waiting80 = TRUE;
+}
+
+void adam_set_columns80(int unit)
+{
+	static const adamcore_serial_ops ops = {columns80_send, columns80_receive};
+	settings.columns80 = unit;
+	bell_left = 0;
+	columns80_wait();
+	h19_power(unit == COLUMNS80_EVE);
+	if (core == NULL)
+		return;
+	adamcore_set_serial(core, 0x54, unit == COLUMNS80_ORPHANWARE ? &ops : NULL, NULL);
+	adamcore_set_serial(core, 0x4c, unit == COLUMNS80_EVE ? &ops : NULL, NULL);
+}
+
+int adam_showing_columns80(void)
+{
+	return showing80;
+}
+
+void adam_show_columns80(int on)
+{
+	showing80 = on && settings.columns80 != COLUMNS80_NONE && !settings.colecovision;
+	waiting80 = FALSE;
+}
+
+/* The bell, over the ADAM's sound. */
+static void add_bell(int16_t *samples, int n)
+{
+	int i;
+	for (i = 0; i < n && bell_left > 0; i++, bell_left--) {
+		int v = samples[i] + (bell_left * 2 * BELL_HZ / settings.sound_rate % 2 ? BELL_LEVEL
+		                                                                       : -BELL_LEVEL);
+		samples[i] = (int16_t) (v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+	}
 }
 
 int adam_fujinet_connected(void)
@@ -423,6 +554,7 @@ void adam_sound(int16_t *samples, int n)
 		adamcore_render_audio(core, samples, n);
 	else
 		memset(samples, 0, (size_t) n * sizeof *samples);
+	add_bell(samples, n);
 }
 
 void adam_reset(int game, int power)
@@ -434,6 +566,7 @@ void adam_reset(int game, int power)
 		return;
 	}
 	adamcore_request_reset(core, game ? 1 : 0);
+	columns80_wait();
 }
 
 void adam_key(uint8_t code)
@@ -451,7 +584,12 @@ void adam_controller(int n, int bits, int keypad)
 {
 	/* adamcore's word: the joystick byte above, the keypad's below, each
 	   active low (bits 0-3 the directions, bit 6 the fire button). */
-	unsigned hi = 0x7f, lo = 0x70 | (keypad >= 0 && keypad <= 11 ? (unsigned) keypad : 0x0f);
+	unsigned hi = 0x7f, lo;
+	/* The Super Action Controller's third and fourth buttons are more keys
+	   of the keypad: 12 and 13, and 14 is both. */
+	if (bits & (HAND_FIRE_3 | HAND_FIRE_4))
+		keypad = !(bits & HAND_FIRE_4) ? 12 : !(bits & HAND_FIRE_3) ? 13 : 14;
+	lo = 0x70 | (keypad >= 0 && keypad <= 14 ? (unsigned) keypad : 0x0f);
 	if (bits & HAND_UP)
 		hi &= ~0x01u;
 	if (bits & HAND_RIGHT)
@@ -487,6 +625,10 @@ void adam_screen_text(char *out, unsigned size)
 	out[0] = '\0';
 	if (core == NULL)
 		return;
+	if (showing80) {
+		h19_text(out, size);
+		return;
+	}
 	v = &core->vdp;
 	text_mode = (v->regs[1] & 0x10) != 0;
 	cols = text_mode ? 40 : 32;

@@ -195,6 +195,12 @@ mkdir -p "$OUT/printer"
     fail printer "see out/printer/log.txt"
 grep -E "^(PASS|FAIL)" "$OUT/printer/log.txt"
 
+echo "The 80-column terminal (h19_test.c)"
+mkdir -p "$OUT/h19"
+"$HERE/build/h19_test" > "$OUT/h19/log.txt" 2>&1 ||
+    fail h19 "see out/h19/log.txt"
+cat "$OUT/h19/log.txt"
+
 echo "Sound at 44.1 and 48 kHz"
 for rate in 44100 48000; do
     BMADAM_SIM_RATE=$rate run sound$rate 60 "" "1000 audio\n1001 quit\n" "${BMADAM_ROMS:-}"
@@ -479,6 +485,284 @@ PY
     fi
     spin "" "300 mouse 40 40 1\n" 000040 "nothing unless it is chosen"
 
+    echo "The memory expander"
+    # A disk that starts a program writing each 64K bank's number (port 42H)
+    # into it, from the 32nd down, and showing how many kept theirs, in hex.
+    # Then what FFFE of the last bank held before that: 5A once it has run,
+    # as it writes that when it has shown it.
+    mkdir -p "$OUT/expander"
+    python3 - "$OUT/expander/banks.dsk" <<'PY'
+import sys
+code = bytearray()
+labels, calls = {}, []
+def at(name):
+    labels[name] = 0xC800 + len(code)
+def op(h, name=None):
+    code.extend(bytes.fromhex(h))
+    if name:
+        calls.append((len(code), name))
+        code.extend(b'\0\0')
+op('F3 3100D8 3EC0D3BF 3E81D3BF DBBF')          # DI; LD SP; no VDP interrupt
+op('3E02D37F 061F')                             # the expander in the low half
+at('write')
+op('78 D342 320040 05'); op('F2', 'write')      # B's bank: (4000) = B
+op('01001F')                                    # C counts, B from 31
+at('count')
+op('78 D342 3A0040 B8 2001 0C 05'); op('F2', 'count')
+op('79 3200D1 3D D342 3AFE7F 3201D1 3E5A 32FE7F')
+op('3E03D37F 21ED45 222180')                    # OS 7 and RAM; NMI: RETN
+op('CD851F CD7F1F')                             # MODE_1, LOAD_ASCII
+op('210018 110003 3E20 CD821F')                 # the names: spaces
+op('210020 112000 3EF0 CD821F')                 # the colours
+op('01C001 CDD91F 010407 CDD91F')               # the screen on
+op('3E42D3BF 3E58D3BF')
+op('3A00D1'); op('CD', 'hex'); op('3E20D3BE')
+op('3A01D1'); op('CD', 'hex')
+at('stop')
+op('C3', 'stop')
+at('hex')
+op('F5 0F0F0F0F'); op('CD', 'digit'); op('F1')
+at('digit')
+op('E60F C690 27 CE40 27 D3BE C9')
+for where, name in calls:
+    code[where:where + 2] = labels[name].to_bytes(2, 'little')
+assert len(code) <= 512
+open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
+PY
+    for want in "64 01" "256 04" "512 08" "1024 10" "2048 20" "300 04" "5000 20" "0 01"; do
+        run expander 60 "disk1=banks.dsk memory_expander=${want% *}" "600 text\n601 quit\n" "$ROMS"
+        check_text expander "${want#* } 00" "memory_expander=${want% *}: $((0x${want#* })) banks"
+    done
+    run expander 60 "disk1=banks.dsk" "600 text\n601 quit\n" "$ROMS"
+    check_text expander "01 00" "without the setting: 64K"
+    # Menu, Machine (four down), Memory Expander (five down): 256K; then the
+    # same menu's Computer Reset (the main menu opens where it was left).
+    run expander 60 "disk1=banks.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 5 650)$(key $ENTER 680)685 shot list.ppm\n$(key $DOWN 690)$(key $ENTER 700)1300 text\n$(key $F12 1310)$(key $ENTER 1350)1355 shot menu.ppm\n$(key $ENTER 1360)1900 text\n1901 quit\n" "$ROMS"
+    check_cfg expander bmadam.cfg "^memory_expander=256" "Memory Expander: 256K, saved to bmadam.cfg"
+    check_text expander "04 00" "the ADAM starts again with it, empty"
+    check_text expander "04 5A" "a computer reset keeps what is in it"
+    echo "The 80-column unit"
+    # Disks that start a program sending to a serial card's 2651, first at 54H
+    # and then at 4CH: some text on line 1 and line 25, and ESC Z, of whose
+    # answer it sends the last letter. eve.dsk goes on to ESC g.
+    mkdir -p "$OUT/columns"
+    python3 - "$OUT/columns" <<'PY'
+import sys
+code, labels, calls = bytearray(), {}, []
+def at(name):
+    labels[name] = 0xC800 + len(code)
+def op(h, name=None):
+    code.extend(bytes.fromhex(h))
+    if name:
+        calls.append((len(code), name))
+        code.extend(b'\0\0')
+op('F3 3100D8')                                 # DI; LD SP
+op('0E54'); op('CD', 'go'); op('0E4C'); op('CD', 'go')
+at('stop')
+op('C3', 'stop')
+at('go')                                        # the card at port C
+op('0C0C0C ED78 AF ED79 0D 3E4E ED79 3E3F ED79 0C 3E27 ED79 0D0D0D')
+op('21', 'text'); op('CD', 'string')
+op('0603')                                      # three bytes come back
+at('receive')
+op('0C')
+at('wait')
+op('ED78 E602'); op('CA', 'wait')
+op('0D ED78 05'); op('C2', 'receive')
+op('CD', 'send'); op('21', 'end')
+at('string')
+op('7E B7 C8 23'); op('CD', 'send'); op('C3', 'string')
+at('send')
+op('57 0C')
+at('busy')
+op('ED78 E601'); op('CA', 'busy')
+op('0D ED51 C9')
+at('text')
+code += b'\x1bE\x1bx1\x1bY8 Line 25\x1bH\x0780 columns: \x1bZ\0'
+at('end')
+for where, name in calls:
+    code[where:where + 2] = labels[name].to_bytes(2, 'little')
+for name, end in (('orphanware', b'\0'), ('eve', b'\x1bg\0')):
+    assert len(code + end) <= 512
+    open('%s/%s.dsk' % (sys.argv[1], name), 'wb').write((code + end).ljust(160 * 1024, b'\0'))
+PY
+    columns() { sed -n 's/.*view \([0-9]*x[0-9]*\) .*/\1/p' "$OUT/columns/log.txt" | uniq | tr '\n' ' '; }
+    views() { if [ "$(columns)" = "$1" ]; then pass "columns: $2"; else fail columns "$2: $(columns)"; fi; }
+    run columns 60 "disk1=orphanware.dsk" "600 text\n601 quit\n" "$ROMS"
+    views "568x480 " "without a unit the ADAM's screen stays"
+    shift_f11() { printf '%d key 0xe1 1\\n%d key %s 1\\n%d key %s 0\\n%d key 0xe1 0\\n' $1 $(($1 + 2)) $F11 $(($1 + 4)) $F11 $(($1 + 6)); }
+    run columns 60 "disk1=orphanware.dsk columns80=orphanware" "10 shot first.ppm\n600 text\n601 audio\n605 key 0xe1 1\n607 key $F12 1\n609 key $F12 0\n611 key 0xe1 0\n900 shot unit.ppm\n$(shift_f11 910)1200 shot adam.ppm\n$(shift_f11 1210)1500 shot again.ppm\n1501 quit\n" "$ROMS"
+    check_text columns "^80 columns: K$" "Orphanware's shows what is sent, and answers"
+    check_text columns "^Line 25$" "line 25"
+    check_log columns "Screen capture saved" "a screen capture of it"
+    sound_made columns
+    views "568x480 640x500 568x480 640x500 " "shown by itself, and with Shift+F11"
+    differ columns unit adam
+    check_nolog columns "keyboard_controller" "Shift+F11 isn't F11"
+    if python3 - "$OUT/columns" <<'PY'
+import glob, sys, zlib
+d = open(glob.glob(sys.argv[1] + '/screencaptures/*.png')[0], 'rb').read()
+i = d.index(b'IDAT')
+raw = zlib.decompress(d[i + 4:i + 4 + int.from_bytes(d[i - 4:i], 'big')])
+pal = d[d.index(b'PLTE') + 4:]
+assert len(raw) == 500 * 321, len(raw)
+size, frame = open(sys.argv[1] + '/unit.ppm', 'rb').read().split(b'\n', 3)[1::2]
+assert size == b'640 500', size
+wrong = 0
+for y in range(500):
+    for x in range(640):
+        b = raw[y * 321 + 1 + x // 2]
+        c = pal[(b & 15 if x & 1 else b >> 4) * 3:][:3]
+        p = frame[(y * 640 + x) * 3:][:3]
+        wrong += any((s ^ t) & 0xf8 for s, t in zip(c, p))
+assert wrong <= 160, wrong                      # the cursor may be in one only
+PY
+    then
+        pass "columns: the capture is its picture"
+    else
+        fail columns "the capture isn't its picture"
+    fi
+    run columns 60 "disk1=eve.dsk columns80=eve" "600 text\n$(shift_f11 610)700 text\n701 quit\n" "$ROMS"
+    check_text columns "^80 columns: K$" "Eve's does too"
+    views "568x480 640x500 568x480 640x500 " "and ESC g shows the ADAM's screen"
+    # Computer Reset (two down).
+    run columns 60 "disk1=orphanware.dsk columns80=orphanware" "$(key $F12 600)$(downs 2 610)$(key $ENTER 640)800 quit\n" "$ROMS"
+    # (The unit's view comes back with the menu closed, before the reset.)
+    views "568x480 640x500 640x460 640x500 568x480 640x500 " "a reset shows the ADAM's, until the program starts"
+    # Menu, Machine (four down), 80-Column Unit (ten down): Orphanware.
+    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 10 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
+    check_cfg columns bmadam.cfg "^columns80=orphanware" "80-Column Unit: Orphanware, saved to bmadam.cfg"
+    echo "The clock card"
+    # A disk that starts a program showing the 13 digits of the Eve clock as
+    # the card gives them (ports 48H-4BH; seconds first, the units before the
+    # tens), and then setting it to 1988-02-29 15:09:26.
+    mkdir -p "$OUT/clockcard"
+    python3 - "$OUT/clockcard/clock.dsk" <<'PY'
+import sys
+code = bytearray()
+labels, calls = {}, []
+def at(name):
+    labels[name] = 0xC800 + len(code)
+def op(h, name=None):
+    code.extend(bytes.fromhex(h))
+    if name:
+        calls.append((len(code), name))
+        code.extend(b'\0\0')
+op('F3 3100D8 3EC0D3BF 3E81D3BF DBBF')          # DI; LD SP; no VDP interrupt
+op('3E03D37F 21ED45 222180')                    # OS 7 and RAM; NMI: RETN
+op('CD851F CD7F1F')                             # MODE_1, LOAD_ASCII
+op('210018 110003 3E20 CD821F')                 # the names: spaces
+op('210020 112000 3EF0 CD821F')                 # the colours
+op('01C001 CDD91F 010407 CDD91F')               # the screen on
+op('3E42D3BF 3E58D3BF')
+op('3E91D34B 3E10D34A 0E00')                    # port A in; hold; digit 0
+at('read')
+op('3E30D34A 79D349 0000 DB48 D3BE 0C 79 FE0D'); op('C2', 'read')
+op('3E80D34A D34B 0E00'); op('21', 'digits')    # port A out
+at('set')
+op('3E10D34A 79D349 7ED348 3E50D34A 3E80D34A 23 0C 79 FE0D'); op('C2', 'set')
+op('3E91D34B')
+at('stop')
+op('C3', 'stop')
+at('digits')
+op('06 02 09 00 05 0D 01 09 02 02 04 08 08')
+for where, name in calls:
+    code[where:where + 2] = labels[name].to_bytes(2, 'little')
+assert len(code) <= 512
+open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
+PY
+    # The simulator's network says 2026-12-28 21:42 (21 hours, with the marks
+    # for PM and 24 hours: 1 and >). The menu: Machine (four down), then its
+    # Computer Reset, or Clock Card (nine down).
+    BMADAM_CLOCK=1 run clockcard 60 "disk1=clock.dsk" "600 text\n$(key $F12 610)$(downs 4 620)$(key $ENTER 650)$(key $ENTER 680)1300 text\n1301 quit\n" "$ROMS"
+    check_text clockcard "241>1822162" "the network's time, as the Eve card gives it"
+    check_text clockcard "905=1922488" "the time a program set, after a computer reset"
+    run clockcard 60 "disk1=clock.dsk" "600 text\n601 quit\n" "$ROMS"
+    check_text clockcard "0008410106" "without a network: from 2026-01-01"
+    run clockcard 60 "disk1=clock.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 9 650)690 shot menu.ppm\n$(key $ENTER 700)720 shot off.ppm\n721 quit\n" "$ROMS"
+    check_cfg clockcard bmadam.cfg "^clock=0" "Clock Card: off, saved to bmadam.cfg"
+    differ clockcard menu off
+    run clockcard 60 "disk1=clock.dsk clock=0" "600 text\n601 quit\n" "$ROMS"
+    if grep -q "1922488\|1822162\|0008410106" "$OUT/clockcard/log.txt"; then
+        fail "clock=0" "there is a clock"
+    else
+        pass "clock=0: no clock card"
+    fi
+    # Its speech: a ROM made up here, 64 jumps to silence, then one that is none.
+    mkdir -p "$OUT/speechroms"
+    cp "$ROMS"/* "$OUT/speechroms/"
+    rm -f "$OUT/speechroms/"*al2.bin
+    python3 -c 'import sys; sys.stdout.buffer.write(bytes([0x17, 0]) * 64 + bytes(1920))' > "$OUT/speechroms/SP0256-AL2.BIN"
+    run speech 60 "" "60 quit\n" "$OUT/speechroms"
+    check_log speech "ROM .*SP0256-AL2.BIN" "the speech chip's ROM is found"
+    check_nolog speech "isn't an SP0256" "and is taken"
+    head -c 2048 /dev/zero > "$OUT/speechroms/SP0256-AL2.BIN"
+    run nospeech 60 "" "60 quit\n" "$OUT/speechroms"
+    check_log nospeech "isn't an SP0256-AL2's" "one that isn't its is not"
+    echo "The Super Action Controller"
+    # A disk that starts a program showing the controller ports' bytes (each
+    # port with the stick's strobe, then the keypad's) and the key OS 7's
+    # DECODER makes of hand controller 1's keypad (0F none). The values wanted
+    # are what the same disk shows in MAME with its Super Action Controller.
+    mkdir -p "$OUT/superaction"
+    python3 - "$OUT/superaction/ports.dsk" <<'PY'
+import sys
+code = bytearray()
+labels, calls = {}, []
+def at(name):
+    labels[name] = 0xC800 + len(code)
+def op(h, name=None):
+    code.extend(bytes.fromhex(h))
+    if name:
+        calls.append((len(code), name))
+        code.extend(b'\0\0')
+op('F3 3100D8 3EC0D3BF 3E81D3BF DBBF')          # DI; LD SP; no VDP interrupt
+op('3E03D37F 21ED45 222180')                    # OS 7 and RAM; NMI: RETN
+op('CD851F CD7F1F')                             # MODE_1, LOAD_ASCII
+op('210018 110003 3E20 CD821F')                 # the names: spaces
+op('210020 112000 3EF0 CD821F')                 # the colours
+op('01C001 CDD91F 010407 CDD91F')               # the screen on
+at('loop')
+op('D3C0'); op('CD', 'wait'); op('DBFC 3200D1 DBFF 3202D1')
+op('D380'); op('CD', 'wait'); op('DBFC 3201D1 DBFF 3203D1')
+op('210100 CD791F 7D 3204D1')                   # DECODER
+op('3E42D3BF 3E58D3BF 2100D1 0605')             # the five bytes, in hex
+at('byte')
+op('7E'); op('CD', 'hex'); op('3E20D3BE 23 05'); op('C2', 'byte')
+op('C3', 'loop')
+at('hex')
+op('F5 0F0F0F0F'); op('CD', 'digit'); op('F1')
+at('digit')
+op('E60F C690 27 CE40 27 D3BE C9')
+at('wait')
+op('0614 10FE C9')
+for where, name in calls:
+    code[where:where + 2] = labels[name].to_bytes(2, 'little')
+assert len(code) <= 512                         # one sector: no interleave
+open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
+PY
+    # super CMDLINE INPUT WANT WHAT
+    super() {
+        run superaction 60 "disk1=ports.dsk $1" "$2 700 text\n701 quit\n" "$ROMS"
+        check_text superaction "$3" "$4"
+    }
+    sac="super_action1=1 super_action2=1 keyboard_controller=1"
+    super "$sac" "" "7F 7F 7F 7F 0F" "nothing pressed"
+    super "$sac" "600 pad 0 0x0001\n" "3F 7F 7F 7F 0F" "A is the first button"
+    super "$sac" "600 pad 0 0x0002\n" "7F 3F 7F 7F 0F" "B is the second"
+    super "$sac" "600 pad 0 0x0004\n" "7F 74 7F 7F 0F" "X is the third"
+    super "$sac" "600 pad 0 0x0008\n" "7F 78 7F 7F 0F" "Y is the fourth"
+    super "$sac" "600 pad 0 0x000c\n" "7F 70 7F 7F 0F" "the third and fourth together"
+    super "$sac" "600 pad 0 0x0005\n" "3F 74 7F 7F 0F" "the first and third"
+    super "$sac" "600 pad 0 0x000a\n" "7F 38 7F 7F 0F" "the second and fourth"
+    super "$sac" "600 pad 0 0x1008\n" "7E 78 7F 7F 0F" "the fourth with the stick up"
+    super "$sac" "600 pad 1 0x0004\n" "7F 7F 7F 74 0F" "hand controller 2's third"
+    super "$sac" "600 key 0x1d 1\n" "7F 74 7F 7F 0F" "Z on the keyboard is the third"
+    super "$sac" "600 key 0x1b 1\n" "7F 78 7F 7F 0F" "X on the keyboard is the fourth"
+    super "$sac" "600 pad 0 0x0080\n" "7F 7D 7F 7F 01" "Start is still the keypad's 1"
+    super "" "600 pad 0 0x0004\n" "7F 7D 7F 7F 01" "without the setting X is the keypad's 1"
+    super "keyboard_controller=1" "600 key 0x1d 1\n" "7F 7F 7F 7F 0F" "and Z is nothing"
+
     echo "Screen captures (Shift+F12, and the web UI's)"
     # capture FRAME: Shift+F12.
     capture() { printf '%d key 0xe1 1\\n' "$1"; key $F12 $(($1 + 10)); printf '%d key 0xe1 0\\n' $(($1 + 14)); }
@@ -591,6 +875,52 @@ fi
     check_log newadam "frame 610 profile result: 200" "a new ADAM after ten seconds"
     check_nolog newadam "audio underrun" "runs at full speed at once"
 
+    echo "New blank disks and data packs"
+    # Menu, Disks and Data Packs (one down), a drive, New Blank Disk (three
+    # down), a kind, a name. blank DRIVE KIND NAME
+    blank() {
+        printf '%s' "$(key $F12 100)$(downs 1 110)$(key $ENTER 130)$(downs $1 140)$(key $ENTER 230)$(downs 3 240)$(key $ENTER 300)$(downs $2 310)$(key $ENTER 370)380 type $3\n$(key $ENTER 460)480 shot last.ppm\n481 quit\n"
+    }
+    run blankdisk 60 "" "$(blank 1 0 "My Letters")" "$ROMS"
+    run blankbig 60 "" "$(blank 1 2 "big.dsk")" "$ROMS"
+    run blankpack 60 "" "$(blank 5 0 "pack")" "$ROMS"
+    run blankcpm 60 "" "$(blank 1 3 "cpm")" "$ROMS"
+    check_log blankdisk "disk drive 2: .*disks/My Letters.dsk \\(160 blocks\\)" "made and put in the drive"
+    check_cfg blankdisk bmadam.cfg "^disk2=.*My Letters.dsk" "and kept there"
+    check_log blankpack "data drive 2: .*datapacks/pack.ddp \\(256 blocks\\)" "a data pack, in data drive 2"
+    if python3 - "$OUT" <<'PY'
+import sys
+def blocks(path, disk):
+    d = open(path, "rb").read()
+    order = [0, 5, 2, 7, 4, 1, 6, 3] if disk else range(8)
+    return len(d) // 1024, [b"".join(d[s * 512:s * 512 + 512] for s in list(order)[b * 2:b * 2 + 2])
+                            for b in range(2)], d
+out = sys.argv[1]
+for path, name, size, free in (("blankdisk/disks/My Letters.dsk", b"My Letters", 160, 158),
+                               ("blankbig/disks/big.dsk", b"big", 720, 716),
+                               ("blankpack/datapacks/pack.ddp", b"pack", 256, 253)):
+    n, b, d = blocks(out + "/" + path, path.endswith("dsk"))
+    v, left = b[1][:26], b[1][78:104]
+    assert n == size and b[0][:3] == b"\xc3\xe7\xfc", path
+    assert v[:12] == (name + b"\x03").ljust(12) and v[13:17] == b"\x55\xaa\x00\xff", path
+    assert int.from_bytes(v[17:21], "little") == size, path
+    assert left[:12] == b"BLOCKS LEFT\x03" and int.from_bytes(left[17:19], "little") == free, path
+n, b, d = blocks(out + "/blankcpm/disks/cpm.dsk", True)
+assert n == 160 and b[0][:3] == b"\xc3\xe7\xfc" and d.count(b"\xe5") == 159 * 1024
+PY
+    then
+        pass "blank: what EOS and CP/M need is on them"
+    else
+        fail blank "what is on them is wrong"
+    fi
+    echo "keep me" > "$OUT/blankdisk/disks/My Letters.dsk"
+    run blankdisk 60 "" "$(blank 1 0 "My Letters")" "$ROMS"
+    if [ "$(cat "$OUT/blankdisk/disks/My Letters.dsk")" = "keep me" ]; then
+        pass "blank: never over one there is"
+    else
+        fail blank "it wrote over a disk"
+    fi
+
     if [ -f "$MEDIA/cpm.dsk" ]; then
         echo "CP/M from a disk, saving a file"
         mkdir -p "$OUT/cpm/disks"
@@ -657,6 +987,15 @@ fi
             fi
             sound_made cart-$m
         done
+    fi
+    if [ -f "$MEDIA/tdos80.dsk" ]; then
+        # A disk made with TDOS's 80OBS45, with the SmartKeys on line 25.
+        echo "TDOS in 80 columns"
+        mkdir -p "$OUT/tdos80"
+        cp "$MEDIA/tdos80.dsk" "$OUT/tdos80/tdos80.dsk"
+        run tdos80 60 "disk1=tdos80.dsk columns80=orphanware" "1200 type dir\\\\n\n1900 text\n1901 quit\n" "$ROMS"
+        check_text tdos80 "^[^ ]+ *\\.COM +[0-9]+k : .* : .* : " "DIR's four columns"
+        check_text tdos80 "I  COPY +II REN +III DEL" "the SmartKeys on line 25"
     fi
     if [ -f "$MEDIA/megacart.rom" ]; then
         echo "A MegaCart"

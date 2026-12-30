@@ -44,8 +44,12 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
   gamepads or joysticks wired to the GPIO header as the hand controllers,
   with the keypad on the gamepad's buttons or the numeric keypad; or the
   keyboard as hand controller 1 (F11)
-- A USB mouse as the steering wheel, speed roller or roller controller of
-  the games made for one
+- The Super Action Controller's third and fourth buttons, and a USB mouse as
+  the steering wheel, speed roller or roller controller of the games made
+  for one
+- The ADAM's add-ons: memory expanders up to 2 MB, Eve Electronics' clock
+  and speech card, and 80 columns with Orphanware's unit or Eve's
+- New blank disks and data packs, made from the menu or the web UI
 - What the ADAM prints, saved as text files on the card
 - Profiles: more than one ADAM or ColecoVision on the card, each with its
   own cartridge, disks and controllers, switched without a reboot
@@ -66,14 +70,13 @@ Coleco's ROMs are copyrighted and not included. Copy your own into the
 card's `roms` folder: the ColecoVision's BIOS (`OS7.ROM`), and for the ADAM
 its `EOS.ROM` and `WRITER.ROM` (SmartWriter), or MAME's `adam` set
 unzipped, which BMAdam reads as it is. A ColecoVision needs only the
-BIOS. See [docs/ROMS.txt](docs/ROMS.txt).
+BIOS. Speech needs one more, `al2.bin`. See [docs/ROMS.txt](docs/ROMS.txt).
 
 ## The drives
 
 The ADAM's disk drives and data drives are devices on AdamNet, its network
-of peripherals. adamcore leaves them to a FujiNet; BMAdam adds them to it
-(a patch, [src/patches](src/patches/README.md)), serving the blocks
-from image files on the card: `.dsk` disk images as ADAM emulators and
+of peripherals. adamcore leaves them to a FujiNet or to its host; BMAdam
+serves their blocks from image files on the card: `.dsk` disk images as ADAM emulators and
 FujiNet keep them (their sectors 5:1 interleaved) and `.ddp` data packs,
 256 blocks of 1K. What the ADAM writes goes straight to the file.
 
@@ -108,6 +111,7 @@ the CRT effect and smooth scaling are drawn by the 3D GPU. See
 | Key                  | On the ADAM                                       |
 |----------------------|---------------------------------------------------|
 | F12                  | BMAdam's menu                                     |
+| Shift+F11            | The 80-column unit's screen or the ADAM's         |
 | Shift+F12            | Save a screen capture on the card                 |
 | F11                  | The keyboard is the ADAM's or hand controller 1   |
 | F1 to F6             | The Smart Keys I to VI                            |

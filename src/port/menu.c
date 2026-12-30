@@ -24,6 +24,7 @@
 #include "bmadam.h"
 #include "osd.h"
 #include "adam_machine.h"
+#include "blank_media.h"
 #include "printer.h"
 #include "profiles.h"
 
@@ -149,10 +150,88 @@ static const char *drive_name(int drive)
 	return drive >= 0 && drive < ADAM_DRIVES ? names[drive] : "";
 }
 
+/* Writes a new image to PATH, which mustn't exist. */
+static int write_blank(const struct blank_kind *kind, const char *path)
+{
+	static unsigned char data[BLANK_CHUNK];
+	unsigned n;
+	int ok = TRUE;
+	FILE *f = fopen(path, "wb");
+	if (f == NULL)
+		return FALSE;
+	for (n = 0; ok && n < kind->blocks / 4; n++) {
+		blank_chunk(kind, path, n, data);
+		ok = fwrite(data, sizeof data, 1, f) == 1;
+	}
+	if (fclose(f) != 0)
+		ok = FALSE;
+	if (!ok)
+		remove(path);
+	return ok;
+}
+
+/* Makes a new, empty disk or data pack in the card's folder for them and puts
+   it in the drive. Returns TRUE if it is in. */
+static int new_media(int drive)
+{
+	int tape = drive >= ADAM_TAPE_DRIVE, n = 0, chosen;
+	const char *ext = tape ? ".ddp" : ".dsk", *folder = tape ? "datapacks" : "disks";
+	const char *labels[8];
+	const struct blank_kind *kinds[8], *k;
+	char name[64], path[512];
+	struct stat st;
+	size_t len;
+
+	for (k = blank_kinds; k->id != NULL && n < 7; k++) {
+		if (strcmp(k->ext, ext) != 0)
+			continue;
+		kinds[n] = k;
+		labels[n++] = k->label;
+	}
+	labels[n] = NULL;
+	chosen = osd_choose(tape ? "New Blank Data Pack" : "New Blank Disk", labels, 0);
+	if (chosen < 0)
+		return FALSE;
+	name[0] = '\0';
+	if (!osd_edit(tape ? "Name for the Data Pack" : "Name for the Disk", name,
+	              sizeof name - 4, FALSE))
+		return FALSE;
+	/* The extension is put on here. */
+	len = strlen(name);
+	if (len > 4 && strcasecmp(name + len - 4, ext) == 0)
+		name[len -= 4] = '\0';
+	while (len > 0 && name[len - 1] == ' ')
+		name[--len] = '\0';
+	if (len == 0 || name[0] == ' ' || name[0] == '.' || strpbrk(name, "/\\:*?\"<>|") != NULL) {
+		osd_message("A name can't be empty, start with a space or a dot, or have any of "
+		            "/ \\ : * ? \" < > | in it.", TRUE);
+		return FALSE;
+	}
+	strcat(name, ext);
+	bmadam_card_path(path, sizeof path, folder, "");
+	path[strlen(path) - 1] = '\0';
+	mkdir(path, 0777);
+	bmadam_card_path(path, sizeof path, folder, name);
+	if (stat(path, &st) == 0) {
+		osd_message("There is one with that name already.", TRUE);
+		return FALSE;
+	}
+	if (!write_blank(kinds[chosen], path)) {
+		osd_message("Cannot write it to the card. Is the card full?", TRUE);
+		return FALSE;
+	}
+	printf("BMAdam: new %s: %s\n", kinds[chosen]->label, path);
+	if (bmadam_set_media(drive, path) != 0) {
+		osd_message("It was made, but can't be put in the drive.", TRUE);
+		return FALSE;
+	}
+	return TRUE;
+}
+
 /* Returns TRUE if the ADAM was started from the drive. */
 static int drive_menu(int drive)
 {
-	enum { D_INSERT, D_EJECT, D_BOOT };
+	enum { D_INSERT, D_EJECT, D_BOOT, D_NEW };
 	int tape = drive >= ADAM_TAPE_DRIVE, sel = 1;
 	for (;;) {
 		const char *name = adam_media_path(drive);
@@ -163,12 +242,22 @@ static int drive_menu(int drive)
 			 D_INSERT},
 			{"Eject", NULL, 0, D_EJECT},
 			{"Insert and Start the ADAM from It...", NULL, OSD_ITEM_SUBMENU, D_BOOT},
+			{tape ? "New Blank Data Pack..." : "New Blank Disk...", NULL, OSD_ITEM_SUBMENU,
+			 D_NEW},
 		};
 		char path[512];
+		int n = sizeof items / sizeof items[0], chosen;
 		/* The ADAM doesn't start from the second data drive. */
-		int n = sizeof items / sizeof items[0] - (drive == ADAM_TAPE_DRIVE_2);
-		int chosen = osd_menu(drive_name(drive), items, n, &sel);
+		if (drive == ADAM_TAPE_DRIVE_2) {
+			n--;
+			items[n - 1] = items[n];
+		}
+		chosen = osd_menu(drive_name(drive), items, n, &sel);
 		switch (chosen) {
+		case D_NEW:
+			if (new_media(drive))
+				return FALSE;
+			break;
 		case D_INSERT:
 		case D_BOOT:
 			if (tape ? !browse("Insert a Data Pack", ddp_dir, sizeof ddp_dir, "datapacks",
@@ -231,12 +320,19 @@ static int disks_menu(void)
 /* Returns TRUE if the machine was reset or started again. */
 static int machine_menu(void)
 {
-	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_KEYS, M_PRINTER, M_PAPER };
+	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_MEMORY, M_KEYS, M_PRINTER, M_PAPER,
+	       M_CLOCK, M_COLUMNS };
+	static const char *const units[] = {"None", "Orphanware", "Eve VD-MB", NULL};
 	static const char *const kinds[] = {"Coleco ADAM", "ColecoVision", NULL};
+	static const char *const memories[] = {"64K", "256K", "512K", "1MB", "2MB", NULL};
+	static const char *const memory_values[] = {"64", "256", "512", "1024", "2048"};
 	int sel = 0;
 	for (;;) {
 		int cv = bmadam_colecovision(), printer = setting_on("printer", TRUE);
-		int fujinet = setting_on("fujinet", FALSE);
+		int fujinet = setting_on("fujinet", FALSE), clock = setting_on("clock", TRUE);
+		int memory = 4;
+		while (memory > 0 && atoi(memory_values[memory]) != bmadam_memory_expander())
+			memory--;
 		struct osd_item items[] = {
 			{"Computer Reset", NULL, 0, M_COMPUTER},
 			{"Game Reset (the Cartridge)", NULL, 0, M_GAME},
@@ -244,12 +340,18 @@ static int machine_menu(void)
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"Machine", kinds[cv], OSD_ITEM_SUBMENU, M_KIND},
 			{"Super Game Module", NULL, check(setting_on("sgm", TRUE)), M_SGM},
+			{"Memory Expander", cv ? "None" : memories[memory],
+			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_MEMORY},
 			{"Keyboard Is Hand Controller 1 (F11)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
 			{"Printer (Saves to the Card)", !cv && fujinet ? "FujiNet's" : NULL,
 			 cv || fujinet ? OSD_ITEM_LABEL : check(printer), M_PRINTER},
 			{"Start a New Printout", NULL,
 			 cv || fujinet || !printer ? OSD_ITEM_LABEL : 0, M_PAPER},
+			{"Clock Card (Eve SS-CC)", cv ? "None" : NULL,
+			 cv ? OSD_ITEM_LABEL : check(clock), M_CLOCK},
+			{"80-Column Unit", units[cv ? COLUMNS80_NONE : bmadam_columns80()],
+			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_COLUMNS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{"The ROMs are in the card's roms folder", NULL, OSD_ITEM_LABEL, -1},
 			{"(roms/README.txt), printouts in its", NULL, OSD_ITEM_LABEL, -1},
@@ -282,6 +384,14 @@ static int machine_menu(void)
 			save_setting("sgm", setting_on("sgm", TRUE) ? "0" : "1");
 			bmadam_restart_machine();
 			return TRUE;
+		case M_MEMORY:
+			i = osd_choose("Memory Expander", memories, memory);
+			if (i >= 0 && i != memory) {
+				save_setting("memory_expander", memory_values[i]);
+				bmadam_restart_machine();
+				return TRUE;
+			}
+			break;
 		case M_KEYS:
 			bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
 			break;
@@ -295,6 +405,17 @@ static int machine_menu(void)
 			bmadam_printer_finish();
 			osd_message("What is printed next goes in a new file.", TRUE);
 			break;
+		case M_CLOCK:
+			save_setting("clock", clock ? "0" : "1");
+			adam_set_clock(!clock);
+			break;
+		case M_COLUMNS:
+			i = osd_choose("80-Column Unit", units, bmadam_columns80());
+			if (i >= 0 && i != bmadam_columns80()) {
+				save_setting("columns80", bmadam_columns80_value(i));
+				adam_set_columns80(i);
+			}
+			break;
 		default:
 			return FALSE;
 		}
@@ -307,7 +428,7 @@ static int machine_menu(void)
 
 static void joysticks_menu(void)
 {
-	enum { J_ONE, J_TWO, J_MOUSE, J_SPEED, J_REVERSE };
+	enum { J_ONE, J_TWO, J_SUPER1, J_SUPER2, J_MOUSE, J_SPEED, J_REVERSE };
 	static const char *const speeds[] = {"Slow", "Normal", "Fast", NULL};
 	int sel = 0;
 	for (;;) {
@@ -318,6 +439,8 @@ static void joysticks_menu(void)
 			 OSD_ITEM_SUBMENU, J_ONE},
 			{"Hand Controller 2", bmadam_joystick_source_name(bmadam_joystick_source(1)),
 			 OSD_ITEM_SUBMENU, J_TWO},
+			{"1 Is a Super Action Controller", NULL, check(bmadam_super_action(0)), J_SUPER1},
+			{"2 Is a Super Action Controller", NULL, check(bmadam_super_action(1)), J_SUPER2},
 			{"Mouse", bmadam_mouse_use_name(bmadam_mouse_use()), OSD_ITEM_SUBMENU, J_MOUSE},
 			{"Mouse Speed", speeds[bmadam_mouse_speed()],
 			 used ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, J_SPEED},
@@ -328,15 +451,23 @@ static void joysticks_menu(void)
 			{"of games made for one.", NULL, OSD_ITEM_LABEL, -1},
 			{"Gamepads: A and B are the buttons,", NULL, OSD_ITEM_LABEL, -1},
 			{"X and Start keypad 1, Y 2, L *, R #.", NULL, OSD_ITEM_LABEL, -1},
+			{"X and Y are a Super Action", NULL, OSD_ITEM_LABEL, -1},
+			{"Controller's third and fourth.", NULL, OSD_ITEM_LABEL, -1},
 			{"The numeric keypad is controller 1's", NULL, OSD_ITEM_LABEL, -1},
 			{"keypad; with the keyboard as the", NULL, OSD_ITEM_LABEL, -1},
 			{"controller (F11) the arrows move it,", NULL, OSD_ITEM_LABEL, -1},
-			{"Space and Alt are its buttons.", NULL, OSD_ITEM_LABEL, -1},
+			{"Space and Alt are its buttons, Z and", NULL, OSD_ITEM_LABEL, -1},
+			{"X a Super Action Controller's others.", NULL, OSD_ITEM_LABEL, -1},
 		};
 		int chosen = osd_menu("Hand Controllers", items, sizeof items / sizeof items[0], &sel),
 		    i;
 		if (chosen < 0)
 			return;
+		if (chosen == J_SUPER1 || chosen == J_SUPER2) {
+			i = chosen == J_SUPER2;
+			bmadam_set_super_action(i, !bmadam_super_action(i));
+			continue;
+		}
 		if (chosen == J_REVERSE) {
 			bmadam_set_mouse_reverse(!bmadam_mouse_reverse());
 			continue;

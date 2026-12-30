@@ -241,7 +241,7 @@ release), and boot.
 | `src/kms/common/`            | Shared Pi 4/5 filter kernels and mode calculations |
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
-| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page |
+| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page, `h19_test.c` the 80-column terminal |
 | `tools/cardcache`            | PC test of the SD card and USB stick cache  |
 | `tools/update`               | The updater's release tools and PC tests    |
 | `release/`                   | The updater's history of every release's files |

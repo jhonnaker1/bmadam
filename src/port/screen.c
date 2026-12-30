@@ -13,6 +13,9 @@
  * The colours (palette=) are adamcore's: worked out from the TMS9928A
  * data sheet's, grey, stronger ones, and a green monitor's.
  *
+ * An 80-column unit's picture (h19.c), 640x500, takes the ADAM's place when it
+ * is shown: light grey on black, or green with the green monitor's colours.
+ *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
  */
@@ -24,6 +27,7 @@
 #include "../host.h"
 #include "adam_machine.h"
 #include "bmadam.h"
+#include "h19.h"
 #include "profiles.h"
 
 #define CORE_BORDER_Y 10
@@ -35,6 +39,8 @@
 _Static_assert(PICTURE_W == BMADAM_PICTURE_W && PICTURE_H == BMADAM_PICTURE_H,
                "the picture's size in bmadam.h");
 #define SCALE 2
+_Static_assert(SCALE == 2, "two pixels of the same colour to a byte in bmadam_screen_line()");
+_Static_assert(H19_W <= BMADAM_CAPTURE_W && H19_H <= BMADAM_FB_H, "the 80-column picture's size");
 
 static const char *const palette_names[BMADAM_PALETTES] = {
 	"TMS9928A", "Black and White", "Strong Colours", "Green Monitor"
@@ -46,6 +52,7 @@ static int palette = -1;
 
 static uint16_t shown[ADAM_PICTURE_W * ADAM_PICTURE_H];
 static int have_shown, bottom_dirty;
+static int columns80;              /* the picture is the 80-column unit's */
 
 int bmadam_palette(void)
 {
@@ -123,11 +130,27 @@ void bmadam_screen_dirty_bottom(void)
 	bottom_dirty = TRUE;
 }
 
+static uint16_t ink80(void)
+{
+	return palette == BMADAM_PALETTES - 1 ? 0x37ec : 0xdefb;
+}
+
 int bmadam_screen_copy(int force)
 {
 	const uint16_t *picture = adam_picture();
 	if (fb == NULL)
 		return FALSE;
+	if (columns80 != adam_showing_columns80()) {
+		columns80 = !columns80;
+		bmadam_apply_view();
+		force = TRUE;
+	}
+	if (columns80) {
+		/* All of it, over what was drawn on it: it is seldom. */
+		force |= bottom_dirty;
+		bottom_dirty = FALSE;
+		return h19_draw(fb, fb_pitch, ink80(), 0, force, adam_frames());
+	}
 	if (force || memcmp(picture, shown, sizeof shown) != 0) {
 		memcpy(shown, picture, sizeof shown);
 		have_shown = TRUE;
@@ -160,7 +183,8 @@ static uint8_t colour_index(uint16_t c)
 	return (uint8_t) n_used++;
 }
 
-int bmadam_screen_line(int y, uint8_t line[BMADAM_PICTURE_W])
+/* A line of the ADAM's picture. */
+static int picture_line(int y, uint8_t line[PICTURE_W])
 {
 	int x;
 	if (!have_shown || y < 0 || y >= PICTURE_H)
@@ -176,11 +200,26 @@ int bmadam_screen_line(int y, uint8_t line[BMADAM_PICTURE_W])
 	return TRUE;
 }
 
+int bmadam_screen_line(int y, uint8_t *line)
+{
+	static uint8_t pixels[PICTURE_W];
+	int x;
+	if (columns80) {
+		h19_line(y, line);
+		return TRUE;
+	}
+	if (y % SCALE == 0 && !picture_line(y / SCALE, pixels))
+		return FALSE;
+	for (x = 0; x < PICTURE_W; x++)
+		line[x] = (uint8_t) ((pixels[x] & 15) * 0x11);
+	return TRUE;
+}
+
 void bmadam_screen_palette(uint8_t rgb[16][3])
 {
 	int i;
 	for (i = 0; i < 16; i++) {
-		uint16_t c = i < n_used ? used[i] : 0;
+		uint16_t c = columns80 ? (i == 1 ? ink80() : 0) : i < n_used ? used[i] : 0;
 		int r = c >> 11, g = (c >> 5) & 63, b = c & 31;
 		rgb[i][0] = (uint8_t) (r << 3 | r >> 2);
 		rgb[i][1] = (uint8_t) (g << 2 | g >> 4);
@@ -190,7 +229,7 @@ void bmadam_screen_palette(uint8_t rgb[16][3])
 
 void bmadam_screen_view(int *w, int *h, double *aspect)
 {
-	*w = PICTURE_W * SCALE;
-	*h = PICTURE_H * SCALE;
+	*w = columns80 ? H19_W : PICTURE_W * SCALE;
+	*h = columns80 ? H19_H : PICTURE_H * SCALE;
 	*aspect = 4.0 / 3.0;
 }

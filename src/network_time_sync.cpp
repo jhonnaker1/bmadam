@@ -149,6 +149,16 @@ host_clock_state host_clock_status(int *minute, unsigned *retry) {
   return status;
 }
 
+int host_clock_local(unsigned *seconds) {
+  clockLock.Acquire();
+  bool known = timeSet;
+  if (known) {
+    *seconds = CTimer::Get()->GetLocalTime();
+  }
+  clockLock.Release();
+  return known;
+}
+
 void host_clock_sync(void) {
   clockLock.Acquire();
   if (state == HOST_CLOCK_IDLE) {

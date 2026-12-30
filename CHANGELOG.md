@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.5.0 – 2026-12-29
+
+- The Super Action Controller's third and fourth buttons, for *Super Action
+  Baseball*, *Rocky*, *Front Line*, *Spy Hunter* and others (Hand
+  Controllers, 1 Is a Super Action Controller): X and Y on a gamepad, Z and X
+  on the keyboard
+- Bigger memory expanders for the ADAM: 256K, 512K, 1MB or 2MB instead of
+  64K (Machine, Memory Expander), for programs that know them: TDOS,
+  versions of CP/M changed for them, PowerPAINT
+- A clock for the ADAM: the one on Eve Electronics' SS-CC card, with the
+  network's time, for TDOS and other programs that look for it (Machine,
+  Clock Card)
+- Speech for the ADAM, from the same card, for Eve's programs, ADAMtalk and
+  others. It needs the ROM of the card's speech chip (`al2.bin`) in the `roms`
+  folder; `roms/README.txt` says where it is from
+- 80 columns: Orphanware's 80-column unit or Eve's VD-MB (Machine, 80-Column
+  Unit), for TDOS and other programs made for them. The picture changes to it
+  when a program uses it, and Shift+F11 switches by hand
+- New blank disks (160K, 320K, 720K) and data packs, ready to save to, for the
+  ADAM's own programs or for CP/M (Disks and Data Packs, a drive, New Blank
+  Disk; or *New disk* on the web UI's Files page)
+- adamcore e8fda75: the buttons, the memory expanders, the clock and speech
+  card and the serial cards behind the 80-column units are part of adamcore,
+  thanks to Thomas Cherryhomes
+
 ## 0.4.0 – 2026-12-27
 
 - The printer: what the ADAM prints is saved as text files in the card's

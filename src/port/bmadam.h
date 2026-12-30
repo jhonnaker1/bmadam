@@ -24,7 +24,7 @@ extern "C" {
 
 /* USB HID usage codes (keyboard page) that BMAdam itself uses. */
 enum {
-	USAGE_A = 0x04, USAGE_Z = 0x1d, USAGE_1 = 0x1e, USAGE_0 = 0x27,
+	USAGE_A = 0x04, USAGE_X = 0x1b, USAGE_Z = 0x1d, USAGE_1 = 0x1e, USAGE_0 = 0x27,
 	USAGE_RETURN = 0x28, USAGE_ESCAPE = 0x29, USAGE_BACKSPACE = 0x2a,
 	USAGE_TAB = 0x2b, USAGE_SPACE = 0x2c, USAGE_MINUS = 0x2d, USAGE_EQUALS = 0x2e,
 	USAGE_CAPS_LOCK = 0x39,
@@ -97,6 +97,13 @@ void bmadam_power_cycle(void);
 void bmadam_reset(int game);
 /* ColecoVision (TRUE) or ADAM, as bmadam.cfg has it. */
 int bmadam_colecovision(void);
+/* The size of the ADAM's memory expander, in K (memory_expander=): the
+   largest of 64, 256, 512, 1024 and 2048 that isn't more than the setting. */
+int bmadam_memory_expander(void);
+/* The ADAM's 80-column unit (columns80=): COLUMNS80_* (adam_machine.h), and a
+   unit's value for the setting. */
+int bmadam_columns80(void);
+const char *bmadam_columns80_value(int unit);
 
 /* usbsticks.c: the USB sticks as the folders USB:, USB2: and USB3: in the
    card's top folder. bmadam_usb_path() writes the stick's own path for
@@ -133,7 +140,7 @@ void bmadam_save_setting(const char *name, const char *value);
    (OS7.ROM, EOS.ROM, WRITER.ROM) or MAME's (the chips' dumps). Returns
    the ones it found; NULL for one that isn't there. */
 struct bmadam_roms {
-	const uint8_t *os7, *eos, *writer;
+	const uint8_t *os7, *eos, *writer, *speech;
 };
 void bmadam_roms_find(struct bmadam_roms *roms);
 /* What is missing, for people ("" when nothing is). */
@@ -155,7 +162,7 @@ void bmadam_set_volume(int volume);
 
 /* The frame buffer's size. */
 #define BMADAM_FB_W 640
-#define BMADAM_FB_H 480
+#define BMADAM_FB_H 500             /* the 80-column unit's picture; others are 480 or less */
 
 /* Sets up the frame buffer: RGB565, BMADAM_FB_W x BMADAM_FB_H. */
 void bmadam_screen_init(uint16_t *pixels, int pitch_px);
@@ -167,12 +174,17 @@ void bmadam_screen_view(int *w, int *h, double *aspect);
 /* Lines at the bottom of the picture the notification and disk light are
    drawn over: they are copied again each frame. */
 void bmadam_screen_dirty_bottom(void);
-/* The picture last copied, with its border and nothing drawn over it, for
-   screen captures: line Y as numbers 0-15 (FALSE if there is none yet), from
+/* The picture last copied, of bmadam_screen_view()'s size, with its border and
+   nothing drawn over it, for screen captures: line Y, two pixels to a byte (the
+   left one in the high half), as numbers 0-15 (FALSE if there is none yet), from
    line 0 on, and then the colours those stand for. */
+#define BMADAM_CAPTURE_W 640        /* the widest */
 #define BMADAM_PICTURE_W 284
 #define BMADAM_PICTURE_H 240
-int bmadam_screen_line(int y, uint8_t line[BMADAM_PICTURE_W]);
+int bmadam_screen_line(int y, uint8_t *line);
+/* The display's size and place in the frame buffer, after the picture shown
+   changed to the 80-column unit's or back (platform.c). */
+void bmadam_apply_view(void);
 void bmadam_screen_palette(uint8_t rgb[16][3]);
 /* The colours (palette=): adamcore's. */
 #define BMADAM_PALETTES 4
@@ -202,6 +214,9 @@ enum {
 };
 int bmadam_joystick_source(int n);
 void bmadam_set_joystick_source(int n, int source);
+/* Whether hand controller N is a Super Action Controller, with four buttons. */
+int bmadam_super_action(int n);
+void bmadam_set_super_action(int n, int on);
 const char *bmadam_joystick_source_name(int source);
 /* The PC's keyboard is hand controller 1 (TRUE: the arrow keys, the fire
    buttons, the digits the keypad) or the ADAM's keyboard. F11 switches;
@@ -232,7 +247,7 @@ void bmadam_log_keys(void);
 int bmadam_key_repeats(void);
 /* Forgets how far the mouse has moved (while the menu was open). */
 void bmadam_drop_mouse(void);
-/* Reads joy1=, joy2=, keyboard_controller= and the mouse's settings again. */
+/* Reads joy1=, joy2=, super_action1=, super_action2=, keyboard_controller= and the mouse's settings again. */
 void bmadam_reload_joysticks(void);
 
 /* ---- statusbar.c --------------------------------------------------------- */

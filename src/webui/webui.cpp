@@ -611,6 +611,7 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
   }
 
   if (is_post && (strcmp(target, "/api/fs/mkdir") == 0 ||
+                  strcmp(target, "/api/fs/blank") == 0 ||
                   strcmp(target, "/api/fs/rename") == 0)) {
     // Same cross-site protection as /api/fs/save above.
     if (!HasHeader(request, "x-bmadam-web:")) {
@@ -619,6 +620,8 @@ boolean HandleConnection(CSocket *socket, const CIPAddress &client_ip,
     }
     if (strcmp(target, "/api/fs/mkdir") == 0) {
       WebUiFsMkdir(socket, query);
+    } else if (strcmp(target, "/api/fs/blank") == 0) {
+      WebUiFsBlank(socket, query);
     } else {
       WebUiFsRename(socket, query);
     }

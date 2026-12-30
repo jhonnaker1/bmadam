@@ -77,7 +77,8 @@ disk image changes), `buck.ddp` (Buck Rogers' data pack, loaded from the
 data drive), `dk.bin` (Donkey Kong's cartridge, on an ADAM and on a
 ColecoVision, started from the keypad, with sound), `turbo.rom` (Turbo,
 started with the mouse as its steering wheel) and `megacart.rom` (a
-cartridge over 32K):
+cartridge over 32K) and `tdos80.dsk` (TDOS installed for Orphanware's
+80-column unit, with the SmartKeys on line 25):
 
 ```
 BMADAM_ROMS=~/adam/roms BMADAM_MEDIA=~/adam/software tools/hostsim/run_tests.sh

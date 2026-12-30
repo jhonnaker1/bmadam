@@ -20,17 +20,22 @@ ADAMCORE_SRCS = \
 	boip.c \
 	cart.c \
 	debug.c \
+	eveclock.c \
 	machine.c \
 	palette.c \
 	psg.c \
 	sn76489.c \
+	sp0256.c \
 	tms9928a.c \
+	usart2651.c \
 	z80.c
 
 # BMAdam's front end.
 ADAMCORE_PORT_SRCS = \
 	adamcore_net.c \
 	audio.c \
+	blank_media.c \
+	h19.c \
 	input.c \
 	keymap.c \
 	machine.c \

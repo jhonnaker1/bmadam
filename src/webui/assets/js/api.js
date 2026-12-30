@@ -137,6 +137,11 @@ export const saveFile = (vol, path, text) =>
 export const makeDir = (vol, path) =>
   post("/api/fs/mkdir?" + fsQuery(vol, path), { headers: WEB_HEADER });
 
+// Make an empty disk or data pack; `kind` is one of blankKinds in files.js.
+export const makeBlank = (vol, path, kind) =>
+  post("/api/fs/blank?" + fsQuery(vol, path) + "&kind=" + kind,
+       { headers: WEB_HEADER });
+
 // Rename the file or folder at `path` to `newName`, in the same folder.
 export const renameEntry = (vol, path, newName) =>
   post("/api/fs/rename?" + fsQuery(vol, path) +

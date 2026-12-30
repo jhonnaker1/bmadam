@@ -76,6 +76,9 @@ void WebUiFsDelete(CSocket *socket, const char *query);
 // something of that name already exists.
 void WebUiFsMkdir(CSocket *socket, const char *query);
 
+// POST /api/fs/blank?path=<path>&kind=<kind>
+void WebUiFsBlank(CSocket *socket, const char *query);
+
 // POST /api/fs/rename?vol=SD&path=/dir/old&to=new  -> rename a file or
 // folder within its own folder; `to` is a bare plain-ASCII name. The
 // protected paths are refused as the source or the new name, and 409 is

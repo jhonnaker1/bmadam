@@ -1053,6 +1053,22 @@ enum host_clock_state host_clock_status(int *minute, unsigned *retry)
 	return HOST_CLOCK_IDLE;
 }
 
+/* The same clock with a date: 2026-12-28 21:42. BMADAM_CLOCK=1 sets it from
+   the start, on any network. */
+int host_clock_local(unsigned *seconds)
+{
+	unsigned retry;
+	int minute;
+	if (getenv("BMADAM_CLOCK") != NULL)
+		clock_set = 0;
+	else
+		host_clock_status(&minute, &retry);
+	if (clock_set < 0)
+		return 0;
+	*seconds = 1798494120u + (unsigned) (host_time() - clock_set);
+	return 1;
+}
+
 void host_clock_sync(void)
 {
 	clock_requested = host_time();

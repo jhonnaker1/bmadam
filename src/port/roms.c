@@ -11,6 +11,9 @@
  *                                        "eos 6 rev 57 08dd.u22" (16K)
  *   SmartWriter, 32K                     WRITER.ROM, wp_r80.rom
  *
+ * and, for the speech of Eve's clock card, which works without it, the ROM of
+ * its SP0256-AL2 chip, 2K: al2.bin, sp0256-al2.bin or sp0256a-al2.bin.
+ *
  * A ColecoVision needs only the BIOS; an ADAM all three.
  *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
@@ -25,8 +28,8 @@
 #include "../host.h"
 #include "bmadam.h"
 
-static uint8_t os7[0x2000], eos[0x2000], writer[0x8000];
-static int have_os7, have_eos, have_writer, searched;
+static uint8_t os7[0x2000], eos[0x2000], writer[0x8000], speech[0x800];
+static int have_os7, have_eos, have_writer, have_speech, searched;
 
 /* NAME in the roms folder, whatever its case: its first SIZE bytes into
    DATA. The file must have at least that many. */
@@ -76,15 +79,20 @@ void bmadam_roms_find(struct bmadam_roms *roms)
 	};
 	static const char *const eos_names[] = {"EOS.ROM", "eos 6 rev 57 08dd.u22", NULL};
 	static const char *const writer_names[] = {"WRITER.ROM", "wp_r80.rom", NULL};
+	static const char *const speech_names[] = {
+		"al2.bin", "sp0256-al2.bin", "sp0256a-al2.bin", NULL
+	};
 	if (!searched) {
 		searched = TRUE;
 		have_os7 = load_any(os7_names, os7, sizeof os7);
 		have_eos = load_any(eos_names, eos, sizeof eos);
 		have_writer = load_any(writer_names, writer, sizeof writer);
+		have_speech = load_any(speech_names, speech, sizeof speech);
 	}
 	roms->os7 = have_os7 ? os7 : NULL;
 	roms->eos = have_eos ? eos : NULL;
 	roms->writer = have_writer ? writer : NULL;
+	roms->speech = have_speech ? speech : NULL;
 }
 
 const char *bmadam_roms_missing(int colecovision)

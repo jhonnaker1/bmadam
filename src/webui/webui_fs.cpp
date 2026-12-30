@@ -43,8 +43,10 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "../host.h"
+#include "../port/blank_media.h"
 #include "../port/profiles.h"
 #include "../port/web_media.h"
 #include "../sdcard/sd_fs.h"
@@ -999,6 +1001,68 @@ void WebUiFsMkdir(CSocket *socket, const char *query) {
   const char *ok = "{\"ok\":true}";
   webhttp::SendResponse(socket, 200, "OK", "application/json", ok,
                         (unsigned) strlen(ok));
+}
+
+// POST /api/fs/blank?path=/disks/new.dsk&kind=disk160: makes an empty disk or
+// data pack (src/port/blank_media.c). Never overwrites.
+void WebUiFsBlank(CSocket *socket, const char *query) {
+  char clean[560];
+  if (ResolveTarget(socket, query, clean, sizeof(clean), TRUE) != 0) {
+    return;
+  }
+  char id[16];
+  const struct blank_kind *kind =
+      webhttp::QueryParam(query, "kind", id, sizeof(id)) ? blank_kind_find(id)
+                                                         : 0;
+  if (kind == 0) {
+    webhttp::SendText(socket, 400, "Bad Request", "unknown kind of media\n");
+    return;
+  }
+  const char *name = strrchr(clean, '/') + 1;
+  size_t length = strlen(name);
+  if (!IsValidEntryName(name)) {
+    webhttp::SendText(socket, 400, "Bad Request", kBadNameText);
+    return;
+  }
+  if (length <= 4 || strcasecmp(name + length - 4, kind->ext) != 0) {
+    webhttp::SendText(socket, 400, "Bad Request",
+                      "wrong extension for that kind of media\n");
+    return;
+  }
+  if (IsProtectedPath(clean)) {
+    webhttp::SendText(socket, 403, "Forbidden", "that path is protected\n");
+    return;
+  }
+  if (sd_stat_info(clean, 0) == SD_OK) {
+    webhttp::SendText(socket, 409, "Conflict", "already exists\n");
+    return;
+  }
+
+  // One request is served at a time, so the buffer can be static.
+  static unsigned char data[BLANK_CHUNK];
+  sd_file *file = sd_open(clean, SD_WRITE);
+  if (file == 0) {
+    webhttp::SendText(socket, 500, "Internal Server Error",
+                      "cannot create file\n");
+    return;
+  }
+  boolean ok = TRUE;
+  for (unsigned n = 0; ok && n < kind->blocks / 4; n++) {
+    blank_chunk(kind, name, n, data);
+    ok = sd_write(file, data, sizeof(data)) == SD_OK;
+    CScheduler::Get()->Yield();
+  }
+  if (sd_close(file) != SD_OK) ok = FALSE;
+  if (!ok) {
+    sd_unlink(clean);
+    webhttp::SendText(socket, 500, "Internal Server Error",
+                      "write error (disk full?)\n");
+    return;
+  }
+
+  const char *done = "{\"ok\":true}";
+  webhttp::SendResponse(socket, 200, "OK", "application/json", done,
+                        (unsigned) strlen(done));
 }
 
 // POST /api/fs/rename?path=/dir/old&to=new: renames within the same folder,

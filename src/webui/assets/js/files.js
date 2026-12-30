@@ -34,6 +34,7 @@ import * as api from "./api.js";
 import { openEditor } from "./editor.js";
 import { toggleMenu } from "./menu.js";
 import { canRun } from "./machine.js";
+import { popup } from "./popup-dialog.js";
 
 // The SD card's volume; the USB sticks are "USB", "USB2" and "USB3".
 const SD_VOL = "SD";
@@ -445,6 +446,46 @@ async function makeFolder() {
   $("fb-status").textContent = "Created folder " + name + ".";
 }
 
+// The kinds of blank media, as src/port/blank_media.c has them.
+const blankKinds = [
+  { value: "disk160", label: "Disk 160K", ext: ".dsk" },
+  { value: "disk320", label: "Disk 320K", ext: ".dsk" },
+  { value: "disk720", label: "Disk 720K", ext: ".dsk" },
+  { value: "pack", label: "Data pack 256K", ext: ".ddp" },
+  { value: "cpmdisk", label: "CP/M disk 160K", ext: ".dsk" },
+  { value: "cpmpack", label: "CP/M data pack 256K", ext: ".ddp" },
+];
+
+async function makeBlank() {
+  const { value, text } = await popup({
+    title: "New blank disk or data pack",
+    text: "It is made in this folder, ready to save to. The CP/M ones are for " +
+      "CP/M; the others for everything else on the ADAM.",
+    input: { label: "Name", value: "" },
+    buttons: [...blankKinds.map((k, i) => ({ ...k, primary: i === 0 })),
+              { label: "Cancel" }],
+  });
+  if (value === null) return;
+  const kind = blankKinds.find((k) => k.value === value);
+  let name = text.trim();
+  if (name.toLowerCase().endsWith(kind.ext)) name = name.slice(0, -kind.ext.length).trim();
+  if (!name || hasSlash(name) || name.startsWith(".")) {
+    showError(name ? "“" + name + "” is not a valid name." : "The new disk needs a name.");
+    return;
+  }
+  name += kind.ext;
+  $("fb-status").className = "msg";
+  $("fb-status").textContent = "Creating " + name + "…";
+  try {
+    await api.makeBlank(fbVol, normPath(fbPath + "/" + name), kind.value);
+  } catch (e) {
+    showError("Could not create " + name + " — " + e.message);
+    return;
+  }
+  await loadDir(fbPath);
+  $("fb-status").textContent = "Created " + name + ".";
+}
+
 async function renameEntry(path, name) {
   const input = prompt("Rename “" + name + "” to:", name);
   if (input === null) return;
@@ -559,6 +600,7 @@ export function initFiles() {
   loadDrives();
   window.addEventListener("hashchange", renderDrives);
   $("fb-mkdir").addEventListener("click", makeFolder);
+  $("fb-blank").addEventListener("click", makeBlank);
   $("fb-upload").addEventListener("change", (e) => uploadFiles(e.target.files));
   $("fb-drop-file").addEventListener("change", (e) => uploadFiles(e.target.files));
 

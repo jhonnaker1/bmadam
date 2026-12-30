@@ -8,14 +8,17 @@
  *
  *   USB gamepad 1 or 2    the D-pad or left stick, A the left button, B the
  *                         right; X 1 and Y 2 on the keypad, L '*' and R
- *                         '#', Start 1 (most games start with a keypad key)
+ *                         '#', Start 1 (most games start with a keypad key).
+ *                         As a Super Action Controller (super_action1= and
+ *                         super_action2=), X and Y are its third and fourth
+ *                         buttons
  *   GPIO joystick 1 or 2  a joystick wired to the GPIO header (its fire
  *                         button the left one)
  *
  * The PC's keyboard can be hand controller 1 instead of the ADAM's
  * keyboard: the arrow keys, Space or Left Ctrl the left button, Left Alt or
- * Left Shift the right one, the digits the keypad, '-' its '*' and '=' its
- * '#'. It is on a ColecoVision, which has no keyboard, and on an ADAM
+ * Left Shift the right one, Z and X a Super Action Controller's third and
+ * fourth, the digits the keypad, '-' its '*' and '=' its '#'. It is on a ColecoVision, which has no keyboard, and on an ADAM
  * running a cartridge (after its game reset); F11 switches otherwise. On
  * the ADAM's keyboard, the digits, '-' and '=' still press hand controller
  * 1's keypad keys as well (the ADAM's Super Games ask for them), and the
@@ -25,7 +28,8 @@
  * Controller's speed roller, or the roller controller. Its buttons are then
  * that hand controller's as well.
  *
- * Shift+F12 takes a screen capture (screen_capture.c).
+ * Shift+F12 takes a screen capture (screen_capture.c), and Shift+F11 switches
+ * the display between the ADAM's screen and its 80-column unit's (h19.c).
  *
  * F12, the power key, a gamepad's Home button or Select and Start together
  * aren't the machine's: they ask for the menu (or to switch off), which
@@ -57,6 +61,7 @@ static const char *const source_values[JOY_SOURCES] = {
 };
 
 static int sources[2] = {-1, -1};
+static int super_action[2] = {-1, -1};
 static int keyboard_controller = -1;
 
 const char *bmadam_joystick_source_name(int source)
@@ -85,6 +90,23 @@ void bmadam_set_joystick_source(int n, int source)
 		return;
 	sources[n] = source;
 	bmadam_save_setting(n ? "joy2" : "joy1", source_values[source]);
+}
+
+int bmadam_super_action(int n)
+{
+	if (n < 0 || n > 1)
+		return FALSE;
+	if (super_action[n] < 0)
+		super_action[n] = bmadam_setting_on(n ? "super_action2" : "super_action1", FALSE);
+	return super_action[n];
+}
+
+void bmadam_set_super_action(int n, int on)
+{
+	if (n < 0 || n > 1)
+		return;
+	super_action[n] = on != 0;
+	bmadam_save_setting(n ? "super_action2" : "super_action1", on ? "1" : "0");
 }
 
 int bmadam_keyboard_is_controller(void)
@@ -216,6 +238,7 @@ void bmadam_reload_joysticks(void)
 {
 	int n;
 	sources[0] = sources[1] = keyboard_controller = -1;
+	super_action[0] = super_action[1] = -1;
 	mouse_use = mouse_speed = mouse_reverse = -1;
 	mouse_rest[0] = mouse_rest[1] = 0;
 	for (n = 0; n < 2; n++) {
@@ -266,6 +289,12 @@ static int key_bits(void)
 		bits |= HAND_FIRE_L;
 	if (host_key_down(USAGE_LALT) || host_key_down(USAGE_LSHIFT))
 		bits |= HAND_FIRE_R;
+	if (bmadam_super_action(0)) {
+		if (host_key_down(USAGE_Z))
+			bits |= HAND_FIRE_3;
+		if (host_key_down(USAGE_X))
+			bits |= HAND_FIRE_4;
+	}
 	return bits;
 }
 
@@ -405,6 +434,15 @@ static void keyboard(void)
 				menu_requested = TRUE;
 			continue;
 		}
+		/* Shift+F11: the 80-column unit's screen, or the ADAM's. */
+		if (usage == KEY_SWITCH && (host_key_down(USAGE_LSHIFT) || host_key_down(USAGE_RSHIFT))) {
+			if (pressed && bmadam_columns80() != COLUMNS80_NONE && !bmadam_colecovision()) {
+				adam_show_columns80(!adam_showing_columns80());
+				osd_notify(adam_showing_columns80() ? "The 80-column screen (Shift+F11)"
+				                                    : "The ADAM's screen (Shift+F11)");
+			}
+			continue;
+		}
 		if (usage == KEY_SWITCH) {
 			if (pressed && !bmadam_colecovision() && !adam_game_mode()) {
 				bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
@@ -459,6 +497,13 @@ static int controller(int n, int *keypad_key)
 			bits |= HAND_FIRE_L;
 		if (state & HOST_PAD_B)
 			bits |= HAND_FIRE_R;
+		if (bmadam_super_action(n)) {
+			if (state & HOST_PAD_X)
+				bits |= HAND_FIRE_3;
+			if (state & HOST_PAD_Y)
+				bits |= HAND_FIRE_4;
+			state &= ~(HOST_PAD_X | HOST_PAD_Y);
+		}
 		if (state & (HOST_PAD_X | HOST_PAD_START))
 			keypad = 1;
 		else if (state & HOST_PAD_Y)

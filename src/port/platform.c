@@ -91,7 +91,7 @@ uint16_t *bmadam_framebuffer(int *pitch_px)
 	return fb_pixels;
 }
 
-static void apply_view(void)
+void bmadam_apply_view(void)
 {
 	int w, h;
 	double aspect;
@@ -110,7 +110,7 @@ static void apply_view(void)
 void bmadam_osd_view(int on)
 {
 	osd_view = on;
-	apply_view();
+	bmadam_apply_view();
 	if (!on)
 		bmadam_screen_copy(TRUE);
 }
@@ -188,7 +188,7 @@ void bmadam_video_settings_changed(void)
 		return;
 	update_sync_mode();
 	clear_framebuffer();
-	apply_view();
+	bmadam_apply_view();
 	bmadam_screen_copy(TRUE);
 }
 
@@ -197,7 +197,7 @@ void bmadam_display_mode_changed(void)
 	machine_rate = 0.0;
 	match_display_rate();
 	bmadam_sound_open();
-	apply_view();
+	bmadam_apply_view();
 }
 
 /* ---- Machine ------------------------------------------------------------- */
@@ -205,6 +205,31 @@ void bmadam_display_mode_changed(void)
 int bmadam_colecovision(void)
 {
 	return bmadam_setting_on("colecovision", FALSE);
+}
+
+int bmadam_memory_expander(void)
+{
+	int wanted = host_option_int("memory_expander", 64), k = 2048;
+	while (k > wanted && k > 256)
+		k /= 2;
+	return k <= wanted ? k : 64;
+}
+
+static const char *const columns80_values[] = {"none", "orphanware", "eve"};
+
+int bmadam_columns80(void)
+{
+	const char *value = bmadam_option("columns80", "none");
+	int unit;
+	for (unit = COLUMNS80_EVE; unit > COLUMNS80_NONE; unit--)
+		if (strcmp(value, columns80_values[unit]) == 0)
+			break;
+	return unit;
+}
+
+const char *bmadam_columns80_value(int unit)
+{
+	return columns80_values[unit];
 }
 
 const char *bmadam_machine_text(void)
@@ -246,11 +271,15 @@ static int start_machine(void)
 	s.os7 = roms.os7;
 	s.eos = roms.eos;
 	s.writer = roms.writer;
+	s.speech = roms.speech;
 	s.sgm = bmadam_setting_on("sgm", TRUE);
+	s.memory_expander = bmadam_memory_expander();
 	/* FujiNet-PC connects to an ADAM (a ColecoVision has no AdamNet). */
 	s.fujinet_port = !s.colecovision && bmadam_setting_on("fujinet", FALSE)
 	                 ? host_option_int("fujinet_port", 9997) : 0;
 	s.printer = bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL;
+	s.clock = bmadam_setting_on("clock", TRUE);
+	s.columns80 = bmadam_columns80();
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;
 	for (d = 0; d < ADAM_DRIVES; d++) {
@@ -267,6 +296,11 @@ static int start_machine(void)
 	}
 	printf("BMAdam: %s%s\n", bmadam_machine_text(),
 	       s.colecovision && s.sgm ? " with the Super Game Module" : "");
+	if (!s.colecovision && s.columns80 != COLUMNS80_NONE)
+		printf("BMAdam: %s 80-column unit\n",
+		       s.columns80 == COLUMNS80_EVE ? "Eve's" : "Orphanware's");
+	if (!s.colecovision && s.memory_expander > 64)
+		printf("BMAdam: %dK memory expander\n", s.memory_expander);
 	machine_rate = 0.0;
 	match_display_rate();
 	return 0;
@@ -736,7 +770,7 @@ void bmadam_updating(int on)
 {
 	updating = on;
 	clear_framebuffer();
-	apply_view();
+	bmadam_apply_view();
 }
 
 static double last_sync_time;
@@ -842,7 +876,7 @@ void bmadam_main(void)
 	bmadam_profiles_start();
 	clear_framebuffer();
 	bmadam_screen_init(fb_pixels, fb_pitch_px);
-	apply_view();
+	bmadam_apply_view();
 	host_display_match_rate(adam_rate());
 	measure_refresh_rate();
 
@@ -852,7 +886,7 @@ void bmadam_main(void)
 	update_run_if_pending();
 	if (start_machine() != 0)
 		stopped(error_text);
-	apply_view();
+	bmadam_apply_view();
 	publish_media();
 	if (bmadam_profiles_message()[0] != '\0')
 		osd_notify(bmadam_profiles_message());
@@ -866,7 +900,7 @@ void bmadam_main(void)
 			bmadam_release_keys();
 			bmadam_menu();
 			bmadam_drop_mouse();
-			apply_view();
+			bmadam_apply_view();
 			bmadam_screen_copy(TRUE);
 			frame_due = 0.0;
 			last_second = host_time();

@@ -156,6 +156,9 @@ enum host_clock_state {
 };
 /* Local minute of day (-1 until set) and seconds until the next attempt. */
 enum host_clock_state host_clock_status(int *minute, unsigned *retry);
+/* Local time in seconds since 1970, once the network has given it: returns 0
+   until then. */
+int host_clock_local(unsigned *seconds);
 /* Asks for the time now, unless that is already happening. */
 void host_clock_sync(void);
 /* Runs FN(ARG) in the background, for work that waits on the network

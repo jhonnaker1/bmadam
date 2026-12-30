@@ -30,6 +30,7 @@ extern "C" {
 struct adam_settings {
 	int colecovision;       /* a ColecoVision (no ADAM: the cartridge starts) */
 	int sgm;                /* the ColecoVision has a Super Game Module */
+	int memory_expander;    /* the ADAM's, in K: 64 to 2048 */
 	int palette;            /* adamcore's: 0-3 */
 	unsigned sound_rate;    /* the sound's rate, 0 for none */
 	const uint8_t *os7;     /* the ROMs: 8K ColecoVision BIOS */
@@ -39,6 +40,9 @@ struct adam_settings {
 	/* The printer: gets what the ADAM prints. NULL for none; with a
 	   fujinet_port the printer is FujiNet's. */
 	void (*printer)(void *ud, const uint8_t *data, int n);
+	int clock;              /* the ADAM has Eve's clock card */
+	const uint8_t *speech;  /* the 2K ROM of that card's speech chip, or NULL */
+	int columns80;          /* the ADAM's 80-column unit: COLUMNS80_* */
 };
 
 /* Builds the machine (with the cartridge and the media there were) and
@@ -47,6 +51,20 @@ struct adam_settings {
 int adam_start(const struct adam_settings *settings);
 /* Takes the printer away (NULL), or connects one, while the machine runs. */
 void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n));
+/* Puts Eve's clock card in, or takes it out, while the machine runs. */
+void adam_set_clock(int on);
+/* An 80-column unit: a terminal (h19.c) with a serial port at 54H
+   (Orphanware's) or 4CH (Eve's VD-MB). Connects one, switched on, while the
+   machine runs. */
+#define COLUMNS80_NONE       0
+#define COLUMNS80_ORPHANWARE 1
+#define COLUMNS80_EVE        2
+void adam_set_columns80(int unit);
+/* Whether the display is the unit's and not the ADAM's own. It becomes that when
+   a program first sends it something, the ADAM's again after a reset, and as
+   Eve's unit is told; or as this sets it. */
+int adam_showing_columns80(void);
+void adam_show_columns80(int on);
 int adam_running(void);
 int adam_is_colecovision(void);
 /* An ADAM after its game reset: running the cartridge, as a ColecoVision. */
@@ -95,6 +113,8 @@ void adam_key(uint8_t code);
 #define HAND_LEFT   0x08
 #define HAND_FIRE_L 0x10
 #define HAND_FIRE_R 0x20
+#define HAND_FIRE_3 0x40      /* a Super Action Controller's other two */
+#define HAND_FIRE_4 0x80
 void adam_controller(int n, int bits, int keypad);
 /* How many of adam_key()'s keys the program has read, all told: it changes
    when one is. */

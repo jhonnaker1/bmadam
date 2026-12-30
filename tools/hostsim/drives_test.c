@@ -11,6 +11,7 @@
 
 #undef fopen
 double host_time(void) { return 1.0; }
+int host_clock_local(unsigned *seconds) { (void) seconds; return 0; }
 FILE *__wrap_fopen(const char *path, const char *mode) { return fopen(path, mode); }
 
 /* adamcore's network (src/port/adamcore_net.c), not used here. */
