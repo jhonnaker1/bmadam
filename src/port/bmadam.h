@@ -127,6 +127,9 @@ int bmadam_set_cartridge(const char *path);
    ADAM_TAPE_DRIVE_2, kept in
    bmadam.cfg; NULL takes it out. Returns 0, or -1. */
 int bmadam_set_media(int drive, const char *path);
+/* A hard drive's image as hard drive N (0 or 1), kept in bmadam.cfg; NULL takes
+   it away. The machine is switched off and on. Returns 0, or -1. */
+int bmadam_set_hard_drive(int n, const char *path);
 /* Settings in bmadam.cfg (the running profile's, for the machine's own). */
 int bmadam_setting_on(const char *name, int default_value);
 /* Whether a setting's text (NULL or "" for none) is on. */

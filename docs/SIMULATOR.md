@@ -78,7 +78,10 @@ data drive), `dk.bin` (Donkey Kong's cartridge, on an ADAM and on a
 ColecoVision, started from the keypad, with sound), `turbo.rom` (Turbo,
 started with the mouse as its steering wheel) and `megacart.rom` (a
 cartridge over 32K) and `tdos80.dsk` (TDOS installed for Orphanware's
-80-column unit, with the SmartKeys on line 25):
+80-column unit, with the SmartKeys on line 25) and `ajmhd.dsk` (AJM Software's
+hard disk system 5.0: it divides a new hard drive, installs itself there and
+starts from it), and with it `tdoside.dsk` (TDOS 4.59M: it installs itself on
+that drive and saves a file there):
 
 ```
 BMADAM_ROMS=~/adam/roms BMADAM_MEDIA=~/adam/software tools/hostsim/run_tests.sh

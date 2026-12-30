@@ -160,6 +160,12 @@ F11=0x44 F12=0x45 DOWN=0x51 UP=0x52 ENTER=0x28 ESC=0x29 POWER=0x66 KP1=0x59 ROW1
 key() { printf '%d key %s 1\\n%d key %s 0\\n' "$2" "$1" $(($2 + 2)) "$1"; }
 # HOLD USAGE FROM TO: held from FROM to TO
 hold() { printf '%d key %s 1\\n%d key %s 0\\n' "$2" "$1" "$3" "$1"; }
+# NEWHARD: the menu makes a new 40 MB hard drive. Disks and Data Packs, Hard Drive
+# 1 (six down), New Blank Hard Drive (one down: Take It Away can't be chosen), the
+# size there and a name.
+newhard() {
+    printf '%s' "$(key $F12 100)$(downs 1 110)$(key $ENTER 130)$(downs 6 140)$(key $ENTER 230)$(downs 1 240)$(key $ENTER 300)$(key $ENTER 370)380 type My Drive\n$(key $ENTER 460)"
+}
 # DOWNS N FRAME: N presses of Down from FRAME, four frames apart
 downs() {
     local i
@@ -919,6 +925,56 @@ PY
         pass "blank: never over one there is"
     else
         fail blank "it wrote over a disk"
+    fi
+
+    echo "Hard drives"
+    run newhard 60 "" "$(newhard)600 quit\n" "$ROMS"
+    check_log newhard "hard drive 1: .*harddisks/My Drive.hdd \\(49 MB\\)" "a new one, connected"
+    check_cfg newhard bmadam.cfg "^harddisk1=.*My Drive.hdd" "and kept there"
+    size=$(($(wc -c < "$OUT/newhard/harddisks/My Drive.hdd")))
+    if [ $size -eq 52183040 ]; then
+        pass "newhard: 560 cylinders, 7 heads, 26 sectors"
+    else
+        fail newhard "it is $size bytes"
+    fi
+    run nohard 60 "" "100 quit\n" "$ROMS"
+    check_nolog nohard "hard drive 1:" "none unless there is one"
+    if [ -f "$MEDIA/ajmhd.dsk" ]; then
+        echo "AJM Software's hard disk system"
+        # Its disk starts it from the new drive. Maintenance (V), Partition
+        # (shift V): 40 MB, 10 of it for EOS in 5 volumes. Then volume 0 is
+        # initialised (II), the system is installed (IV), and the ADAM started
+        # again: now it comes from the hard drive.
+        cp "$MEDIA/ajmhd.dsk" "$OUT/ajmhd.dsk"
+        F2=0x3b F4=0x3d F5=0x3e SHIFT=0xe1
+        rm -rf "$OUT/ajm"
+        run ajm 60 "disk1=../ajmhd.dsk" "$(newhard)2300 text\n$(key $F5 2310)2600 key $SHIFT 1\n$(key $F5 2605)2612 key $SHIFT 0\n$(key 0x1f 2900)$(key $ENTER 2950)3150 text\n$(key 0x1c 3200)3500 type 10\n$(key $ENTER 3560)$(key 0x22 3800)$(key $ENTER 3850)$(key 0x1f 4100)$(key $ENTER 4150)4400 text\n$(key 0x1c 4410)$(key $F2 5300)$(key $ENTER 5600)$(key 0x1c 5700)$(key $ESC 6300)$(key $F4 6600)7800 text\n7801 quit\n" "$ROMS"
+        check_text ajm "Partition|Maintenance Functions" "it starts from its disk with a new drive"
+        check_text ajm "Cyls. +=   560" "the drive is 40 MB to it too"
+        check_text ajm "Drive D:  8192 kbytes" "divided"
+        mv "$OUT/ajm/harddisks/My Drive.hdd" "$OUT/ajm/harddisks/ajm.hdd"
+        run ajm 60 "disk1=../ajmhd.dsk harddisk1=./harddisks/ajm.hdd" "2400 text\n2401 quit\n" "$ROMS"
+        check_text ajm "NAME:   HD 1, Vol 0" "installed, and started from the hard drive"
+        if cmp -s "$MEDIA/ajmhd.dsk" "$OUT/ajmhd.dsk"; then
+            pass "ajm: its disk is as it was"
+        else
+            fail ajm "its disk was changed"
+        fi
+        if [ -f "$MEDIA/tdoside.dsk" ]; then
+            # TDOS's installer writes the system to the hard drive and a disk that
+            # starts it (3, disk drive 1; RAM disk after the drives; 7, 1418K, for
+            # each disk drive; no changes to the rest). Then a file is copied to the hard drive.
+            mv "$OUT/ajm/harddisks/ajm.hdd" "$OUT/ajm/ajm.hdd"
+            cp "$MEDIA/tdoside.dsk" "$OUT/tdoside.dsk"
+            line() { printf '%s' "$1 type $2\\n$(key $ENTER $(($1 + 90)))"; }
+            run ajm 60 "disk1=../tdoside.dsk harddisk1=./ajm.hdd" "$(line 900 40itd45n)$(line 2600 3)$(line 3300 a)$(key $ENTER 4050)$(line 4700 7)$(line 5400 7)$(line 6100 7)$(line 6800 7)$(line 7500 0)$(line 8200 0)$(line 8900 0)$(line 9600 n)$(line 10300 n)$(line 11000 n)$(line 11700 n)$(line 12400 n)$(key $ENTER 13100)13900 text\n13901 quit\n" "$ROMS"
+            check_text ajm "System Written Successfully" "TDOS installs itself on the hard drive"
+            run ajm 60 "disk1=../tdoside.dsk harddisk1=./ajm.hdd" "$(line 1500 "dir a:")2200 text\n2210 type copy e:nswp.com d:\n$(key $ENTER 2500)7000 text\n7001 quit\n" "$ROMS"
+            check_text ajm "with MI Serial Ports" "and starts"
+            check_text ajm "A0: 8160k Used:    0k" "with empty 8 MB drives"
+            run ajm 60 "disk1=../tdoside.dsk harddisk1=./ajm.hdd" "$(line 1500 "dir d:")2200 text\n2201 quit\n" "$ROMS"
+            check_text ajm "NSWP    .COM  12k" "which keep a file"
+        fi
     fi
 
     if [ -f "$MEDIA/cpm.dsk" ]; then

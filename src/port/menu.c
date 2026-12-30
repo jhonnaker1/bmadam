@@ -25,6 +25,7 @@
 #include "osd.h"
 #include "adam_machine.h"
 #include "blank_media.h"
+#include "hard_drive_boot.h"
 #include "printer.h"
 #include "profiles.h"
 
@@ -170,31 +171,16 @@ static int write_blank(const struct blank_kind *kind, const char *path)
 	return ok;
 }
 
-/* Makes a new, empty disk or data pack in the card's folder for them and puts
-   it in the drive. Returns TRUE if it is in. */
-static int new_media(int drive)
+/* Asks for a new image's name and makes it a path in the card's FOLDER, which is
+   made if it isn't there. FALSE if there is no such name, or it is taken. */
+static int new_image_path(const char *title, const char *folder, const char *ext, char *path,
+                          size_t size)
 {
-	int tape = drive >= ADAM_TAPE_DRIVE, n = 0, chosen;
-	const char *ext = tape ? ".ddp" : ".dsk", *folder = tape ? "datapacks" : "disks";
-	const char *labels[8];
-	const struct blank_kind *kinds[8], *k;
-	char name[64], path[512];
+	char name[64];
 	struct stat st;
 	size_t len;
-
-	for (k = blank_kinds; k->id != NULL && n < 7; k++) {
-		if (strcmp(k->ext, ext) != 0)
-			continue;
-		kinds[n] = k;
-		labels[n++] = k->label;
-	}
-	labels[n] = NULL;
-	chosen = osd_choose(tape ? "New Blank Data Pack" : "New Blank Disk", labels, 0);
-	if (chosen < 0)
-		return FALSE;
 	name[0] = '\0';
-	if (!osd_edit(tape ? "Name for the Data Pack" : "Name for the Disk", name,
-	              sizeof name - 4, FALSE))
+	if (!osd_edit(title, name, sizeof name - 4, FALSE))
 		return FALSE;
 	/* The extension is put on here. */
 	len = strlen(name);
@@ -208,14 +194,40 @@ static int new_media(int drive)
 		return FALSE;
 	}
 	strcat(name, ext);
-	bmadam_card_path(path, sizeof path, folder, "");
+	bmadam_card_path(path, size, folder, "");
 	path[strlen(path) - 1] = '\0';
 	mkdir(path, 0777);
-	bmadam_card_path(path, sizeof path, folder, name);
+	bmadam_card_path(path, size, folder, name);
 	if (stat(path, &st) == 0) {
 		osd_message("There is one with that name already.", TRUE);
 		return FALSE;
 	}
+	return TRUE;
+}
+
+/* Makes a new, empty disk or data pack in the card's folder for them and puts
+   it in the drive. Returns TRUE if it is in. */
+static int new_media(int drive)
+{
+	int tape = drive >= ADAM_TAPE_DRIVE, n = 0, chosen;
+	const char *ext = tape ? ".ddp" : ".dsk", *folder = tape ? "datapacks" : "disks";
+	const char *labels[8];
+	const struct blank_kind *kinds[8], *k;
+	char path[512];
+
+	for (k = blank_kinds; k->id != NULL && n < 7; k++) {
+		if (strcmp(k->ext, ext) != 0)
+			continue;
+		kinds[n] = k;
+		labels[n++] = k->label;
+	}
+	labels[n] = NULL;
+	chosen = osd_choose(tape ? "New Blank Data Pack" : "New Blank Disk", labels, 0);
+	if (chosen < 0)
+		return FALSE;
+	if (!new_image_path(tape ? "Name for the Data Pack" : "Name for the Disk", folder, ext, path,
+	                    sizeof path))
+		return FALSE;
 	if (!write_blank(kinds[chosen], path)) {
 		osd_message("Cannot write it to the card. Is the card full?", TRUE);
 		return FALSE;
@@ -286,17 +298,155 @@ static int drive_menu(int drive)
 	}
 }
 
+/* ---- Hard drives -------------------------------------------------------------- */
+
+static const char *const hard_exts[] = {"hdd", "img", NULL};
+static char hard_dir[256];
+static const char *const hard_drive_names[ADAM_HARD_DRIVES] = {"Hard Drive 1", "Hard Drive 2"};
+
+/* Sizes that AJM Software's hard disk system can divide. (Its third, 64 MB, is
+   65,536K, which its 16-bit sums make 0.) Version 3.9 only manages 20 MB. */
+static const struct drive_size {
+	unsigned short cylinders;
+	unsigned char heads, sectors;
+} drive_sizes[] = {{615, 4, 17}, {560, 6, 26}};
+
+/* The first sector of a new drive: the loader, and the least of a table that
+   AJM's system takes for a drive's. Dividing the drive writes the real one. */
+static void first_sector(unsigned char *s, const struct drive_size *size)
+{
+	memcpy(s, hard_drive_boot, 512);
+	s[3] = size->cylinders & 255;
+	s[4] = size->cylinders >> 8;
+	s[5] = size->heads - 1;
+	s[6] = size->sectors;
+	s[7] = size->heads * size->sectors;
+	s[9] = 2;        /* two volumes, of 8 times 256 blocks each */
+	s[10] = s[11] = 8;
+	s[21] = 8;       /* where the second starts */
+}
+
+/* Writes an empty drive. It takes a while, so the screen says how far it is.
+   AJM's system tells the drive its number of heads where the last one's number
+   goes, so the drive counts with one more and has to be that much bigger. It is
+   filled with E5H, an empty directory to CP/M and TDOS. */
+static int write_blank_drive(const char *path, const struct drive_size *size)
+{
+	static unsigned char empty[65536];
+	const unsigned total = 512u * size->cylinders * (size->heads + 1) * size->sectors;
+	unsigned at = 0, n, percent = 101;
+	int ok = TRUE;
+	FILE *f = fopen(path, "wb");
+	if (f == NULL)
+		return FALSE;
+	memset(empty, 0xe5, sizeof empty);
+	for (; ok && at < total; at += n) {
+		if (percent != at / (total / 100) / 5 * 5) {
+			char text[48];
+			percent = at / (total / 100) / 5 * 5;
+			snprintf(text, sizeof text, "Making the hard drive: %u%%", percent);
+			osd_message(text, FALSE);
+			osd_poll_key(FALSE);
+		}
+		n = total - at < sizeof empty ? total - at : sizeof empty;
+		ok = fwrite(empty, 1, n, f) == n;
+	}
+	if (ok) {
+		unsigned char first[512];
+		first_sector(first, size);
+		ok = fseek(f, 0, SEEK_SET) == 0 && fwrite(first, 1, sizeof first, f) == sizeof first;
+	}
+	if (fclose(f) != 0)
+		ok = FALSE;
+	if (!ok)
+		remove(path);
+	return ok;
+}
+
+static int new_hard_drive(int n)
+{
+	static const char *const labels[] = {"20 MB", "40 MB", NULL};
+	char path[512];
+	int chosen = osd_choose("New Blank Hard Drive", labels, 1);
+	if (chosen < 0 || !new_image_path("Name for the Hard Drive", "harddisks", ".hdd", path,
+	                                  sizeof path))
+		return FALSE;
+	if (!write_blank_drive(path, &drive_sizes[chosen])) {
+		osd_message("Cannot write it to the card. Is the card full?", TRUE);
+		return FALSE;
+	}
+	printf("BMAdam: new hard drive, %s: %s\n", labels[chosen], path);
+	if (bmadam_set_hard_drive(n, path) != 0) {
+		osd_message("It was made, but can't be used.", TRUE);
+		return FALSE;
+	}
+	return TRUE;
+}
+
+/* Returns TRUE if a drive came or went: the machine was switched off and on. */
+static int hard_drive_menu(int n)
+{
+	enum { H_USE, H_REMOVE, H_NEW };
+	int sel = 1;
+	for (;;) {
+		const char *name = adam_hard_drive_path(n);
+		struct osd_item items[] = {
+			{"Image", name[0] ? base_name(name) : "(none)", OSD_ITEM_LABEL, -1},
+			{"Connect a Hard Drive...", NULL, OSD_ITEM_SUBMENU, H_USE},
+			{"Take It Away", NULL, name[0] ? 0 : OSD_ITEM_LABEL, H_REMOVE},
+			{"New Blank Hard Drive...", NULL, OSD_ITEM_SUBMENU, H_NEW},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"The ADAM is switched off and on. It", NULL, OSD_ITEM_LABEL, -1},
+			{"needs a disk with a hard disk system", NULL, OSD_ITEM_LABEL, -1},
+			{"(AJM Software's, say) to start from.", NULL, OSD_ITEM_LABEL, -1},
+		};
+		char path[512];
+		switch (osd_menu(hard_drive_names[n], items, sizeof items / sizeof items[0], &sel)) {
+		case H_USE:
+			if (!browse("Connect a Hard Drive", hard_dir, sizeof hard_dir, "harddisks",
+			            hard_exts, path, sizeof path))
+				break;
+			if (strcasecmp(path, adam_hard_drive_path(!n)) == 0) {
+				osd_message("That is the other hard drive already.", TRUE);
+				break;
+			}
+			if (bmadam_set_hard_drive(n, path) == 0)
+				return TRUE;
+			osd_message("That isn't a hard drive's image (or it can't be read).", TRUE);
+			break;
+		case H_REMOVE:
+			bmadam_set_hard_drive(n, NULL);
+			return TRUE;
+		case H_NEW:
+			if (new_hard_drive(n))
+				return TRUE;
+			break;
+		default:
+			return FALSE;
+		}
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
 /* Returns TRUE if the ADAM was started from a drive. */
 static int disks_menu(void)
 {
 	int sel = 0;
 	for (;;) {
 		int i, n = 0, chosen;
-		struct osd_item items[12];
+		struct osd_item items[14];
 		for (i = 0; i < ADAM_DRIVES; i++) {
 			const char *d = adam_media_path(i);
 			items[n++] = (struct osd_item){drive_name(i), d[0] ? base_name(d) : "(empty)",
 			                               OSD_ITEM_SUBMENU, i};
+		}
+		for (i = 0; i < ADAM_HARD_DRIVES; i++) {
+			const char *h = adam_hard_drive_path(i);
+			items[n++] = (struct osd_item){hard_drive_names[i], h[0] ? base_name(h) : "(none)",
+			                               bmadam_colecovision() ? OSD_ITEM_LABEL
+			                                                     : OSD_ITEM_SUBMENU,
+			                               ADAM_DRIVES + i};
 		}
 		items[n++] = (struct osd_item){"", NULL, OSD_ITEM_LABEL, -1};
 		items[n++] = (struct osd_item){"Disks are .dsk files, data packs .ddp.", NULL,
@@ -308,7 +458,7 @@ static int disks_menu(void)
 		chosen = osd_menu("Disks and Data Packs", items, n, &sel);
 		if (chosen < 0)
 			return FALSE;
-		if (drive_menu(chosen))
+		if (chosen >= ADAM_DRIVES ? hard_drive_menu(chosen - ADAM_DRIVES) : drive_menu(chosen))
 			return TRUE;
 		if (osd_closing())
 			return FALSE;

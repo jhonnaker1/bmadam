@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Hard drives for the ADAM: one or two, on Micro Innovations' IDE card, for AJM
+  Software's hard disk system and TDOS (not included). *Disks and Data Packs*,
+  *Hard Drive 1* or *2* connects an image (`.hdd`) or makes a new one of 20 or
+  40 MB. The user guide has how to set one up
+
 ## 0.5.0 – 2026-12-29
 
 - The Super Action Controller's third and fourth buttons, for *Super Action

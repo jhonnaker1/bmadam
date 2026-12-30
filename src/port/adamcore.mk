@@ -21,6 +21,7 @@ ADAMCORE_SRCS = \
 	cart.c \
 	debug.c \
 	eveclock.c \
+	ide.c \
 	machine.c \
 	palette.c \
 	psg.c \

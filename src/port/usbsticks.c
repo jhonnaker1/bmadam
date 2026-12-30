@@ -123,6 +123,13 @@ static void eject_stick(int n)
 		adam_media_insert(drive, NULL);
 		ejected++;
 	}
+	for (drive = 0; drive < ADAM_HARD_DRIVES; drive++) {
+		const char *path = adam_hard_drive_path(drive);
+		if (path[0] == '\0' || bmadam_usb_stick_of(path) != n)
+			continue;
+		adam_hard_drive_insert(drive, NULL);
+		ejected++;
+	}
 	printf("BMAdam: USB stick %s removed: %d disk(s) taken out\n", kVolume[n], ejected);
 }
 

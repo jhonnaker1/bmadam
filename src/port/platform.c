@@ -253,6 +253,8 @@ static const char *media_setting(int drive)
 	return drive >= 0 && drive < ADAM_DRIVES ? names[drive] : "";
 }
 
+static const char *const hard_drive_settings[ADAM_HARD_DRIVES] = {"harddisk1", "harddisk2"};
+
 /* The machine, as bmadam.cfg has it: an ADAM or a ColecoVision (with or
    without the Super Game Module), the cartridge and the media. */
 static int start_machine(void)
@@ -286,6 +288,13 @@ static int start_machine(void)
 		const char *path = bmadam_option(media_setting(d), "");
 		if (path[0] != '\0' && adam_media_path(d)[0] == '\0' && adam_media_insert(d, path) != 0)
 			printf("BMAdam: %s=%s isn't there\n", media_setting(d), path);
+	}
+	/* A ColecoVision has no card for them. */
+	for (d = 0; d < ADAM_HARD_DRIVES && !s.colecovision; d++) {
+		const char *path = bmadam_option(hard_drive_settings[d], "");
+		if (path[0] != '\0' && adam_hard_drive_path(d)[0] == '\0'
+		    && adam_hard_drive_insert(d, path) != 0)
+			printf("BMAdam: %s=%s can't be used\n", hard_drive_settings[d], path);
 	}
 	cart = bmadam_option("cartridge", "");
 	if (cart[0] != '\0' && adam_cartridge_path()[0] == '\0' && adam_cartridge_insert(cart) != 0)
@@ -333,6 +342,8 @@ void bmadam_profile_changed(void)
 	bmadam_printer_finish();
 	for (d = 0; d < ADAM_DRIVES; d++)
 		adam_media_insert(d, NULL);
+	for (d = 0; d < ADAM_HARD_DRIVES; d++)
+		adam_hard_drive_insert(d, NULL);
 	adam_cartridge_insert(NULL);
 	bmadam_reload_palette();
 	if (start_machine() != 0)
@@ -388,6 +399,15 @@ int bmadam_set_media(int drive, const char *path)
 	if (adam_media_insert(drive, path) != 0)
 		return -1;
 	bmadam_save_setting(media_setting(drive), path);
+	return 0;
+}
+
+int bmadam_set_hard_drive(int n, const char *path)
+{
+	if (n < 0 || n >= ADAM_HARD_DRIVES || adam_hard_drive_insert(n, path) != 0)
+		return -1;
+	bmadam_save_setting(hard_drive_settings[n], path != NULL ? path : "");
+	bmadam_power_cycle();
 	return 0;
 }
 

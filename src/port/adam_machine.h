@@ -22,6 +22,10 @@ extern "C" {
 #define ADAM_TAPE_DRIVE_2 (ADAM_TAPE_DRIVE + 1)
 #define ADAM_DRIVES      (ADAM_DISK_DRIVES + 2)
 
+/* The hard drives on Micro Innovations' IDE card, which is there when there is
+   one of them. */
+#define ADAM_HARD_DRIVES 2
+
 /* The picture adamcore makes: 256x192 with 10 lines of border above and
    below. */
 #define ADAM_PICTURE_W 256
@@ -95,6 +99,12 @@ const char *adam_cartridge_path(void);
    ADAM_TAPE_DRIVE or ADAM_TAPE_DRIVE_2; NULL takes it out. Returns 0, or -1. */
 int adam_media_insert(int drive, const char *path);
 const char *adam_media_path(int drive);
+/* A hard drive's image (.hdd, .img: its sectors, one after another) as hard
+   drive N (0 or 1), or NULL to take it away. Returns 0, or -1. For before
+   adam_start(), or a power cycle: programs only look for one when they
+   start. */
+int adam_hard_drive_insert(int n, const char *path);
+const char *adam_hard_drive_path(int n);
 /* Whether a drive was used in the last fraction of a second. */
 int adam_media_active(void);
 /* Pushes what was written to the media out to the card. */

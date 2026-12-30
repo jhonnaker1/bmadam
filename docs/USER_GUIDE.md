@@ -16,6 +16,7 @@ of seconds and can be switched off at any time.
 | `roms/`          | The ADAM's ROMs: yours (see The ROMs)                       |
 | `disks/`         | Disk images (`.dsk`)                                        |
 | `datapacks/`     | Data packs (`.ddp`)                                         |
+| `harddisks/`     | Hard drives (`.hdd`; made with the first one)               |
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `screencaptures/` | Screen captures (made with the first one)                  |
 | `profiles/`      | Profiles (made with the first one)                          |
@@ -127,6 +128,71 @@ The web UI's Files page makes them as well (*New disk*), in the folder it shows.
 Loose files (SmartBASIC programs, CP/M programs) must be on a disk image
 to be used: copy them to one with an ADAM tool on a PC.
 
+## Hard drives
+
+The ADAM can have one or two hard drives on Micro Innovations' IDE card. Their
+images are `.hdd` (or `.img`) files, plain copies of the drive. *Disks and Data
+Packs* in the menu has *Hard Drive 1* and *2*, and each has:
+
+- **Connect a Hard Drive**: use an image from the card or a USB stick
+- **Take It Away**: the ADAM without it. The image stays on the card
+- **New Blank Hard Drive**: 20 or 40 MB, in the card's `harddisks` folder.
+  Making it takes a little while
+
+Each of them switches the ADAM off and on. A ColecoVision has no hard drives.
+
+The ADAM's ROMs know nothing of hard drives: it always starts from a disk, and
+that disk brings in the hard drive. BMAdam was made to work with AJM Software's
+hard disk system for this card, which isn't included. Version 5.0 divides 20 and
+40 MB drives. Version 3.9 only manages 20 MB: its table for 40 MB is wrong. (5.0
+also offers 64 MB, which it can't divide.) Versions for other cards, such as 2.3,
+don't work.
+
+To set one up with version 5.0:
+
+1. Work on a copy of AJM's disk: it can write to the disk it starts from. Put
+   the copy in disk drive 1.
+2. *Hard Drive 1*, *New Blank Hard Drive*, 40 MB. The ADAM starts again, and
+   AJM's menu comes up.
+3. F5 (*Maintenance Functions*), then Shift+F5 (*Partition Hard Disk*). Choose the
+   size you made, the megabytes for EOS (the ADAM's own programs), the number of
+   volumes, and the size of TDOS's drive A. **This erases the drive.**
+4. F2 (*Init Directory*): Enter and Y for volume 0. F1 goes to the next volume;
+   do the same for each. Then Esc.
+5. F4 (*Install System*). When it asks for a blank formatted disk it is done:
+   start the ADAM again (Machine, *Computer Reset*).
+
+Do steps 2 to 5 in one go. Between dividing the drive and installing the system
+the drive can't start AJM's menu, and the ADAM goes to SmartWriter; make a new
+drive if that happens.
+
+From then on, starting with AJM's disk in drive 1 brings up the menu from the hard
+drive. F3 there lists the programs on the volume and starts one, F4 starts a disk.
+
+To copy files to the hard drive, start AJM's File Manager 3.02 from its own disk
+(an earlier one doesn't know this card). *Source* there goes through the hard
+drive's volumes and the disk drive.
+
+**TDOS**, which runs CP/M's programs, can use what isn't given to EOS: four drives
+of up to 8 MB. It needs version 4.59M, on a 1.44 MB disk, and a hard drive set up
+as above:
+
+1. Start the ADAM from a copy of the TDOS disk and type `40itd45n`.
+2. Answer 3 (disk drive 1), A (RAM disk after the drives), and the size of the
+   biggest disk for each disk drive: 7, 1418K, in drive 1 for the TDOS disk
+   itself. For the rest, 0 or N keeps things as they are. What is printed goes to a parallel printer, which BMAdam
+   doesn't have: to print, choose 5 (*LST:*) and 1 (*LPT:*) when it shows the
+   IOBYTE settings.
+3. It writes TDOS to the hard drive and to the disk. That disk now starts it, and
+   so does AJM's menu (F4, then F6). A to D are the hard drive's, E to H disk
+   drives 1 to 4, I and J the data drives, K the RAM disk.
+   `copy e:*.com a:` copies the disk's programs over.
+
+The files on a hard drive's image are where MAME's ADAM has them, so the two can
+use the same image (`-slot2 ide`, and `-slot3 ram` for TDOS). An image is bigger
+than its name says, 25 or 50 MB, because of how AJM's system counts the drive's
+heads.
+
 ## Cartridges
 
 *Cartridge* in the menu puts a ColecoVision cartridge in the slot and
@@ -152,7 +218,7 @@ packs on it out of their drives.
 ## Profiles
 
 A profile is a machine of its own: ADAM or ColecoVision, the Super Game
-Module, the cartridge, the disks and data pack, the hand controllers and
+Module, the cartridge, the disks, data packs and hard drives, the hand controllers and
 the colours. One can be an ADAM with your SmartBASIC disks and another a
 ColecoVision with a game in it. Video, sound, network (and FujiNet) and the
 rest are the same in all.
@@ -497,6 +563,7 @@ edited from the web UI.
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
 | `datapack`, `datapack2` | path                     | none     | The data packs in data drives 1 and 2 |
+| `harddisk1`, `harddisk2` | path                    | none     | The ADAM's hard drives 1 and 2 |
 | `keyboard_controller` | `0`, `1`                   | `0`      | The keyboard is hand controller 1 (F11) |
 | `fujinet`           | `0`, `1`                     | `0`      | FujiNet-PC can connect (Network, FujiNet; see FujiNet) |
 | `fujinet_port`      | 1 to 65535                   | `9997`   | The port FujiNet-PC connects to (Network, FujiNet Port) |

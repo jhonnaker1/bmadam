@@ -36,6 +36,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - Disk drives 1 to 4 (`.dsk` images) and data drives 1 and 2 (`.ddp`
   data packs), read and written as the ADAM does: the computer reset starts the
   ADAM from them, as the real one does, or SmartWriter
+- One or two hard drives (`.hdd` images) on Micro Innovations' IDE card, for AJM
+  Software's hard disk system and TDOS
 - ColecoVision cartridges (`.col`, `.rom`, `.bin`), including the big
   bank switched (MegaCart) homebrew games up to 1 MB
 - Disks, data packs and cartridges on the SD card or on up to three USB
@@ -49,7 +51,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
   for one
 - The ADAM's add-ons: memory expanders up to 2 MB, Eve Electronics' clock
   and speech card, and 80 columns with Orphanware's unit or Eve's
-- New blank disks and data packs, made from the menu or the web UI
+- New blank disks and data packs, made from the menu or the web UI, and hard
+  drives, from the menu
 - What the ADAM prints, saved as text files on the card
 - Profiles: more than one ADAM or ColecoVision on the card, each with its
   own cartridge, disks and controllers, switched without a reboot

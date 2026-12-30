@@ -25,6 +25,9 @@
  * back for the third and fourth block of each four), and data packs (.ddp)
  * a block after another. What the ADAM writes goes straight to the file.
  *
+ * The hard drives (adamcore_set_hard_drive()) are image files too, of 512 byte
+ * sectors one after another.
+ *
  * The printer is served the same way (adamcore_set_printer()), by printer.c,
  * unless FujiNet is on: then it is FujiNet's.
  *
@@ -315,6 +318,82 @@ const char *adam_media_path(int drive)
 	return drive >= 0 && drive < ADAM_DRIVES ? drives[drive].path : "";
 }
 
+/* ---- The hard drives ---------------------------------------------------------- */
+
+static struct hard_drive {
+	FILE *file;
+	int writable;
+	uint32_t sectors;
+	char path[600];
+} hard_drives[ADAM_HARD_DRIVES];
+
+static int hard_read(void *ud, uint32_t sector, uint8_t *buf)
+{
+	struct hard_drive *h = ud;
+	last_access = host_time();
+	return fseek(h->file, (long) sector * 512, SEEK_SET) == 0
+	       && fread(buf, 1, 512, h->file) == 512;
+}
+
+static int hard_write(void *ud, uint32_t sector, const uint8_t *buf)
+{
+	struct hard_drive *h = ud;
+	last_access = host_time();
+	return h->writable && fseek(h->file, (long) sector * 512, SEEK_SET) == 0
+	       && fwrite(buf, 1, 512, h->file) == 512;
+}
+
+static void hard_drive_connect(int n)
+{
+	static const adamcore_hard_drive_ops ops = {hard_read, hard_write};
+	struct hard_drive *h = &hard_drives[n];
+	if (core != NULL)
+		adamcore_set_hard_drive(core, n, h->file != NULL ? &ops : NULL, h->sectors, h);
+}
+
+int adam_hard_drive_insert(int n, const char *path)
+{
+	struct hard_drive *h;
+	FILE *f = NULL;
+	long size = 0;
+	int writable = TRUE;
+	if (n < 0 || n >= ADAM_HARD_DRIVES)
+		return -1;
+	h = &hard_drives[n];
+	if (path != NULL) {
+		f = fopen(path, "r+b");
+		if (f == NULL) {
+			f = fopen(path, "rb");
+			writable = FALSE;
+		}
+		if (f == NULL)
+			return -1;
+		fseek(f, 0, SEEK_END);
+		size = ftell(f);
+		/* Less than a cylinder of the smallest is no hard drive. */
+		if (size < 1024 * 1024) {
+			fclose(f);
+			return -1;
+		}
+	}
+	if (h->file != NULL)
+		fclose(h->file);
+	h->file = f;
+	h->writable = writable;
+	h->sectors = (uint32_t) (size / 512);
+	snprintf(h->path, sizeof h->path, "%s", path != NULL ? path : "");
+	if (path != NULL)
+		printf("BMAdam: hard drive %d: %s (%u MB%s)\n", n + 1, path,
+		       (unsigned) (h->sectors / 2048), writable ? "" : ", read only");
+	hard_drive_connect(n);
+	return 0;
+}
+
+const char *adam_hard_drive_path(int n)
+{
+	return n >= 0 && n < ADAM_HARD_DRIVES ? hard_drives[n].path : "";
+}
+
 int adam_media_active(void)
 {
 	return last_access != 0.0 && host_time() - last_access < 0.3;
@@ -326,6 +405,9 @@ void adam_media_flush(void)
 	for (i = 0; i < ADAM_DRIVES; i++)
 		if (drives[i].file != NULL && drives[i].writable)
 			fflush(drives[i].file);
+	for (i = 0; i < ADAM_HARD_DRIVES; i++)
+		if (hard_drives[i].file != NULL && hard_drives[i].writable)
+			fflush(hard_drives[i].file);
 }
 
 /* ---- The clock card ------------------------------------------------------------ */
@@ -371,6 +453,7 @@ static const adamcore_clock_ops clock_ops = {clock_get, clock_set};
 int adam_start(const struct adam_settings *s)
 {
 	adamcore_config cfg;
+	int i;
 	if (core != NULL) {
 		adamcore_destroy(core);
 		core = NULL;
@@ -394,6 +477,8 @@ int adam_start(const struct adam_settings *s)
 	adam_set_printer(s->printer);
 	adam_set_clock(s->clock);
 	adam_set_columns80(s->columns80);
+	for (i = 0; i < ADAM_HARD_DRIVES; i++)
+		hard_drive_connect(i);
 	cart_install();
 	frames = 0;
 	return 0;
