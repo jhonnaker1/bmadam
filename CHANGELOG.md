@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 – 2026-12-30
 
 - Hard drives for the ADAM: one or two, on Micro Innovations' IDE card, for AJM
   Software's hard disk system and TDOS (not included). *Disks and Data Packs*,
