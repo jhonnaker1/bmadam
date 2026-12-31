@@ -11,8 +11,8 @@
  *                                        "eos 6 rev 57 08dd.u22" (16K)
  *   SmartWriter, 32K                     WRITER.ROM, wp_r80.rom
  *
- * and, for the speech of Eve's clock card, which works without it, the ROM of
- * its SP0256-AL2 chip, 2K: al2.bin, sp0256-al2.bin or sp0256a-al2.bin.
+ * and, for the speech of Eve's clock card and of the ADAM Speech Synthesizer,
+ * which work without it, the ROM of their SP0256-AL2 chip, 2K: al2.bin, sp0256-al2.bin or sp0256a-al2.bin.
  *
  * A ColecoVision needs only the BIOS; an ADAM all three.
  *

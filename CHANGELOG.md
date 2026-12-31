@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The ADAM Speech Synthesizer, Eric Pearson's design sold by Lundy
+  Electronics, for the ADAM and the ColecoVision (Machine, Speech
+  Synthesizer): ADAMtalk, *Beyond Trek*, *Chess Champ* and other programs
+  changed for it speak. It needs `al2.bin` in the `roms` folder, as the clock
+  card's speech does
+- Speech is louder, the clock card's too: it was hard to hear beside music
+
 ## 0.6.0 – 2026-12-30
 
 - Hard drives for the ADAM: one or two, on Micro Innovations' IDE card, for AJM

@@ -45,7 +45,8 @@ struct adam_settings {
 	   fujinet_port the printer is FujiNet's. */
 	void (*printer)(void *ud, const uint8_t *data, int n);
 	int clock;              /* the ADAM has Eve's clock card */
-	const uint8_t *speech;  /* the 2K ROM of that card's speech chip, or NULL */
+	int synthesizer;        /* it has the ADAM Speech Synthesizer; a ColecoVision too */
+	const uint8_t *speech;  /* the 2K ROM of both cards' speech chip, or NULL */
 	int columns80;          /* the ADAM's 80-column unit: COLUMNS80_* */
 };
 
@@ -57,6 +58,8 @@ int adam_start(const struct adam_settings *settings);
 void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n));
 /* Puts Eve's clock card in, or takes it out, while the machine runs. */
 void adam_set_clock(int on);
+/* The same for the ADAM Speech Synthesizer. */
+void adam_set_synthesizer(int on);
 /* An 80-column unit: a terminal (h19.c) with a serial port at 54H
    (Orphanware's) or 4CH (Eve's VD-MB). Connects one, switched on, while the
    machine runs. */

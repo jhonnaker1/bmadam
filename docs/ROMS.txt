@@ -19,8 +19,9 @@ MAME's sets, unzipped into this folder, do as well:
                wp_r80.rom              SmartWriter
   coleco.zip   313_10031-4005_73108a.u2   the BIOS
 
-The speech of the ADAM's clock card (Eve Electronics' SS-CC) needs the ROM of
-its speech chip, an SP0256-AL2. Everything else works without it:
+The speech of the ADAM's clock card (Eve Electronics' SS-CC) and of the ADAM
+Speech Synthesizer needs the ROM of their speech chip, an SP0256-AL2.
+Everything else works without it:
 
   The speech chip's sounds, 2K             al2.bin, sp0256-al2.bin or
                                            sp0256a-al2.bin

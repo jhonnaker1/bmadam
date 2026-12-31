@@ -281,6 +281,7 @@ static int start_machine(void)
 	                 ? host_option_int("fujinet_port", 9997) : 0;
 	s.printer = bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL;
 	s.clock = bmadam_setting_on("clock", TRUE);
+	s.synthesizer = bmadam_setting_on("synthesizer", TRUE);
 	s.columns80 = bmadam_columns80();
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;

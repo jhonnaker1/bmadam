@@ -476,6 +476,7 @@ int adam_start(const struct adam_settings *s)
 	adamcore_set_block_ops(core, &block_ops, NULL);
 	adam_set_printer(s->printer);
 	adam_set_clock(s->clock);
+	adam_set_synthesizer(s->synthesizer);
 	adam_set_columns80(s->columns80);
 	for (i = 0; i < ADAM_HARD_DRIVES; i++)
 		hard_drive_connect(i);
@@ -499,6 +500,13 @@ void adam_set_clock(int on)
 	adamcore_set_clock(core, on ? &clock_ops : NULL, NULL);
 	if (on && settings.speech != NULL && !adam_is_colecovision()
 	    && !adamcore_set_speech_rom(core, settings.speech, 0x800))
+		printf("BMAdam: the speech ROM isn't an SP0256-AL2's\n");
+}
+
+void adam_set_synthesizer(int on)
+{
+	settings.synthesizer = on;
+	if (core != NULL && !adamcore_set_synthesizer(core, on, settings.speech, 0x800))
 		printf("BMAdam: the speech ROM isn't an SP0256-AL2's\n");
 }
 

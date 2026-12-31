@@ -471,7 +471,7 @@ static int disks_menu(void)
 static int machine_menu(void)
 {
 	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_MEMORY, M_KEYS, M_PRINTER, M_PAPER,
-	       M_CLOCK, M_COLUMNS };
+	       M_CLOCK, M_SYNTH, M_COLUMNS };
 	static const char *const units[] = {"None", "Orphanware", "Eve VD-MB", NULL};
 	static const char *const kinds[] = {"Coleco ADAM", "ColecoVision", NULL};
 	static const char *const memories[] = {"64K", "256K", "512K", "1MB", "2MB", NULL};
@@ -480,6 +480,7 @@ static int machine_menu(void)
 	for (;;) {
 		int cv = bmadam_colecovision(), printer = setting_on("printer", TRUE);
 		int fujinet = setting_on("fujinet", FALSE), clock = setting_on("clock", TRUE);
+		int synth = setting_on("synthesizer", TRUE);
 		int memory = 4;
 		while (memory > 0 && atoi(memory_values[memory]) != bmadam_memory_expander())
 			memory--;
@@ -500,6 +501,7 @@ static int machine_menu(void)
 			 cv || fujinet || !printer ? OSD_ITEM_LABEL : 0, M_PAPER},
 			{"Clock Card (Eve SS-CC)", cv ? "None" : NULL,
 			 cv ? OSD_ITEM_LABEL : check(clock), M_CLOCK},
+			{"Speech Synthesizer (Lundy)", NULL, check(synth), M_SYNTH},
 			{"80-Column Unit", units[cv ? COLUMNS80_NONE : bmadam_columns80()],
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_COLUMNS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
@@ -558,6 +560,10 @@ static int machine_menu(void)
 		case M_CLOCK:
 			save_setting("clock", clock ? "0" : "1");
 			adam_set_clock(!clock);
+			break;
+		case M_SYNTH:
+			save_setting("synthesizer", synth ? "0" : "1");
+			adam_set_synthesizer(!synth);
 			break;
 		case M_COLUMNS:
 			i = osd_choose("80-Column Unit", units, bmadam_columns80());

@@ -636,7 +636,7 @@ PY
     # (The unit's view comes back with the menu closed, before the reset.)
     views "568x480 640x500 640x460 640x500 568x480 640x500 " "a reset shows the ADAM's, until the program starts"
     # Menu, Machine (four down), 80-Column Unit (ten down): Orphanware.
-    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 10 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
+    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 11 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
     check_cfg columns bmadam.cfg "^columns80=orphanware" "80-Column Unit: Orphanware, saved to bmadam.cfg"
     echo "The clock card"
     # A disk that starts a program showing the 13 digits of the Eve clock as
@@ -705,6 +705,61 @@ PY
     head -c 2048 /dev/zero > "$OUT/speechroms/SP0256-AL2.BIN"
     run nospeech 60 "" "60 quit\n" "$OUT/speechroms"
     check_log nospeech "isn't an SP0256-AL2's" "one that isn't its is not"
+    echo "The speech synthesizer"
+    # A disk that starts a program showing the ADAM Speech Synthesizer's status
+    # (port 44H) after its reset (45H), right after a sound is sent (43H), and
+    # some time later. The ROM is made up: 64 jumps to silence.
+    mkdir -p "$OUT/synth" "$OUT/synthroms"
+    cp "$ROMS"/* "$OUT/synthroms/"
+    rm -f "$OUT/synthroms/"*al2.bin
+    python3 - "$OUT/synth/synth.dsk" "$OUT/synthroms/al2.bin" <<'PY'
+import sys
+code = bytearray()
+labels, calls = {}, []
+def at(name):
+    labels[name] = 0xC800 + len(code)
+def op(h, name=None):
+    code.extend(bytes.fromhex(h))
+    if name:
+        calls.append((len(code), name))
+        code.extend(b'\0\0')
+op('F3 3100D8 3EC0D3BF 3E81D3BF DBBF')          # DI; LD SP; no VDP interrupt
+op('3E03D37F 21ED45 222180')                    # OS 7 and RAM; NMI: RETN
+op('CD851F CD7F1F')                             # MODE_1, LOAD_ASCII
+op('210018 110003 3E20 CD821F')                 # the names: spaces
+op('210020 112000 3EF0 CD821F')                 # the colours
+op('01C001 CDD91F 010407 CDD91F')               # the screen on
+op('AFD345'); op('CD', 'wait'); op('DB44 F5')
+op('3E01D343 DB44 F5'); op('CD', 'wait'); op('DB44 F5')
+op('3E42D3BF 3E58D3BF')
+op('F1 67 F1 6F F1 E5'); op('CD', 'hex'); op('E1 7D E5'); op('CD', 'hex')
+op('E1 7C'); op('CD', 'hex')
+at('stop')
+op('C3', 'stop')
+at('hex')
+op('F5 0F0F0F0F'); op('CD', 'digit'); op('F1'); op('CD', 'digit')
+op('3E20D3BE C9')
+at('digit')
+op('E60F C690 27 CE40 27 D3BE C9')
+at('wait')
+op('010000')
+at('waiting')
+op('0B 78 B1'); op('C2', 'waiting'); op('C9')
+for where, name in calls:
+    code[where:where + 2] = labels[name].to_bytes(2, 'little')
+assert len(code) <= 512
+open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
+open(sys.argv[2], 'wb').write(bytes([0x17, 0]) * 64 + bytes(1920))
+PY
+    # The menu: Machine (four down), Speech Synthesizer (ten down).
+    run synth 60 "disk1=synth.dsk" "700 text\n$(key $F12 710)$(downs 4 720)$(key $ENTER 750)$(downs 10 760)820 shot menu.ppm\n$(key $ENTER 830)850 shot off.ppm\n851 quit\n" "$OUT/synthroms"
+    check_text synth "FE FF FE" "ready, full, ready"
+    check_cfg synth bmadam.cfg "^synthesizer=0" "Speech Synthesizer: off, saved to bmadam.cfg"
+    differ synth menu off
+    run nosynth 60 "disk1=../synth/synth.dsk synthesizer=0" "700 text\n701 quit\n" "$OUT/synthroms"
+    check_text nosynth "FF FF FF" "synthesizer=0: nothing there"
+    run mutesynth 60 "disk1=../synth/synth.dsk" "700 text\n701 quit\n" "$ROMS"
+    check_text mutesynth "FE FE FE" "without the ROM: always ready"
     echo "The Super Action Controller"
     # A disk that starts a program showing the controller ports' bytes (each
     # port with the stick's strobe, then the keypad's) and the key OS 7's

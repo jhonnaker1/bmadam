@@ -80,6 +80,17 @@ the ROM they run, but say nothing. The chip goes on with its last sound until a
 program gives it a pause, and some don't: Eve's clock program leaves an *s*
 sounding after the time. Its next words, or a reset, end it.
 
+*Speech Synthesizer (Lundy)* is the ADAM Speech Synthesizer, Eric Pearson's
+design sold by Lundy Electronics, on by default. It has the same speech chip as
+Eve's card, and needs the same ROM, but programs find it in another place: it is
+for the versions "for ADAM Speech Synthesizer" of ADAMtalk, *Beyond Trek*,
+*Chess Champ*, *PowerPAINT* and others, and for ColecoVision games that
+know it. Both can be in at once. Without the ROM they run, but say nothing.
+
+ADAMtalk, for either card, shows a black screen if its disk is in when the ADAM
+is switched on. Start it from SmartWriter: put the disk in then, and choose
+*Computer Reset*.
+
 *80-Column Unit* connects one of the 80-column displays made for the ADAM, for
 software written for them: Orphanware's or Eve Electronics' VD-MB. They
 are terminals (they do what a Heath H19 does) with a screen of their own, 80
@@ -253,7 +264,7 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one |
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
-| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the 80-column unit, the keyboard as hand controller 1, the printer |
+| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the speech synthesizer, the 80-column unit, the keyboard as hand controller 1, the printer |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are, and the mouse as a spinner |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
@@ -559,6 +570,7 @@ edited from the web UI.
 | `sgm`               | `0`, `1`                     | `1`      | The ColecoVision's Super Game Module (Machine) |
 | `memory_expander`   | `64`, `256`, `512`, `1024`, `2048` | `64` | The ADAM's memory expander, in K (Machine) |
 | `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
+| `synthesizer`       | `0`, `1`                     | `1`      | The ADAM Speech Synthesizer (Machine) |
 | `columns80`         | `none`, `orphanware`, `eve`  | `none`   | The ADAM's 80-column unit (Machine) |
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
