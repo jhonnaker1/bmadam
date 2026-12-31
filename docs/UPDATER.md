@@ -65,8 +65,9 @@ Then choose:
 - **Skip this update**: renames the file to `bmadam-update.zip.skipped`
   so it isn't offered again.
 
-Your own files (`bmadam.cfg`, `wpa_supplicant.conf`,
-`profiles/`, ROMs, disk images, data packs, cartridges, snapshots, screen captures, ...) are
+Your own files (`bmadam.cfg`, `wpa_supplicant.conf`, `phonebook.txt`,
+`profiles/`, ROMs, disk images, data packs, hard drives, cartridges, snapshots,
+printouts, screen captures, ...) are
 never touched.
 
 ## Older versions

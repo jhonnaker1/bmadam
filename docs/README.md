@@ -5,7 +5,7 @@
 | Document | What it covers |
 |---|---|
 | [INSTALLATION.md](INSTALLATION.md) | What you need, preparing the SD card, first start |
-| [USER_GUIDE.md](USER_GUIDE.md) | The ROMs, ADAM or ColecoVision, disks, data packs and cartridges, the menu, the keyboard, the hand controllers, the display, networking and the web UI, all `cmdline.txt` options, logging, troubleshooting |
+| [USER_GUIDE.md](USER_GUIDE.md) | The ROMs, ADAM or ColecoVision, its add-ons (memory, clock, speech, F18A, 80 columns), disks, data packs, hard drives and cartridges, profiles, snapshots, the menu, the keyboard, the hand controllers, the display, printing, FujiNet, the modem, networking and the web UI, all `cmdline.txt` options, logging, troubleshooting |
 | [ROMS.txt](ROMS.txt) | The ADAM's ROMs: which files, from MAME or elsewhere (`roms/README.txt` on the card) |
 | [UPDATER.md](UPDATER.md) | Updating BMAdam from a release zip |
 | [PI4.md](PI4.md) | The Raspberry Pi 4 B and Pi 400 |

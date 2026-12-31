@@ -99,6 +99,11 @@ With `cpm.dsk` there, the FujiNet link is tested too: `fake_fujinet.py`,
 a stand-in FujiNet, connects as FujiNet-PC does and serves the disk as its
 D1, which the ADAM starts from and saves a file on.
 
+The modem is tested with a small disk of its own that dials as ADAMLink II does and
+`fake_bbs.py`, a stand-in bulletin board that speaks telnet. With
+`BMADAM_IP` set (see below) the modem calls real boards from the simulator too, over
+the PC's network.
+
 To try the real FujiNet-PC, build it for the ADAM from
 [fujinet-firmware](https://github.com/FujiNetWIFI/fujinet-firmware)
 (`./build.sh -p ADAM`, with CMake and MbedTLS 3; on a Mac

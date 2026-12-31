@@ -219,9 +219,12 @@ release), and boot.
 | `src/port/f18a.c`, `pico9918.mk`, `pico9918/` | The F18A: pico9918-core on adamcore's video chip hook, and how it is built |
 | `src/port/audio.c`           | adamcore's sound to the output, kept about half full |
 | `src/port/keymap.c`          | The PC's keyboard as the ADAM's             |
-| `src/port/input.c`           | Keyboard, gamepads, GPIO joysticks and the mouse as the hand controllers |
+| `src/port/input.c`           | Keyboard, gamepads, GPIO joysticks and the mouse as the hand controllers and spinners |
 | `src/port/printer.c`         | The ADAM's printer and the parallel printer card's: what they are sent, as text files on the card |
 | `src/port/paper.c`           | The page in the printer card's printer, dot by dot: printed pictures as PNG files |
+| `src/port/modem.c`, `bbs_text.c` | The far end of the ADAMLink modem: the phone book, calls and telnet; boards' ANSI screens as plain text or for the 80-column unit |
+| `src/port/h19.c`, `font_h19.h` | The 80-column unit's terminal (Heath H19, and ANSI codes) and its font |
+| `src/port/blank_media.c`, `hard_drive_boot.h` | New blank disks, data packs and hard drives |
 | `src/port/roms.c`            | The ROMs on the card                        |
 | `src/port/menu.c`, `osd.c`, `font_adam.h` | The menu, its on-screen display and font (`tools/make_font.py`) |
 | `src/port/profiles.c`        | Profiles: more than one machine on the card |
@@ -245,7 +248,7 @@ release), and boot.
 | `src/kms/common/`            | Shared Pi 4/5 filter kernels and mode calculations |
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
-| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page, `h19_test.c` the 80-column terminal |
+| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page, `h19_test.c` the 80-column terminal, `bbs_text_test.c` boards' screens, `keymap_test.c` the keyboard, `snapshot_test.c` snapshots |
 | `tools/cardcache`            | PC test of the SD card and USB stick cache  |
 | `tools/update`               | The updater's release tools and PC tests    |
 | `release/`                   | The updater's history of every release's files |

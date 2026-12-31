@@ -4,6 +4,27 @@ BMAdam turns a Raspberry Pi into a Coleco ADAM, or a ColecoVision. It
 runs the adamcore emulator on the bare hardware, so it starts in a couple
 of seconds and can be switched off at any time.
 
+**Contents:** [The SD card](#the-sd-card) ·
+[The ROMs](#the-roms) ·
+[ADAM or ColecoVision](#adam-or-colecovision) (memory, clock, speech, F18A, 80 columns) ·
+[Disks and data packs](#disks-and-data-packs) ·
+[Hard drives](#hard-drives) ·
+[Cartridges](#cartridges) ·
+[USB sticks](#usb-sticks) ·
+[Profiles](#profiles) ·
+[Snapshots](#snapshots) ·
+[The menu](#the-menu) ·
+[Keyboard](#keyboard) ·
+[Hand controllers](#hand-controllers) (Super Action, mouse and gamepad as a wheel) ·
+[Display](#display) ·
+[Printer](#printer) ·
+[FujiNet](#fujinet) ·
+[The modem](#the-modem) ·
+[Networking and the web UI](#networking-and-the-web-ui) ·
+[Options](#options) ·
+[Logging](#logging) ·
+[Troubleshooting](#troubleshooting)
+
 ## The SD card
 
 | File or folder   | What it is                                                  |
@@ -20,7 +41,11 @@ of seconds and can be switched off at any time.
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `screencaptures/` | Screen captures (made with the first one)                  |
 | `snapshots/`     | Snapshots (`.snap`; made with the first one)                |
+| `printouts/`     | What the ADAM printed (made with the first one)             |
 | `profiles/`      | Profiles (made with the first one)                          |
+| `phonebook.txt`  | The modem's phone book (made with the first number; see [The modem](#the-modem)) |
+| `wpa_supplicant.conf` | Your Wi-Fi network (written by the menu's *Network*, or by you) |
+| `bmadam.log`     | The log, if it is switched on (see [Logging](#logging))      |
 | `bmadam-manifest.txt` | What each release's files are, for the updater (see [UPDATER.md](UPDATER.md)) |
 | `backup/`        | What the updater replaced                                   |
 | `firmware/`      | Wi-Fi firmware                                              |
@@ -88,6 +113,10 @@ for the versions "for ADAM Speech Synthesizer" of ADAMtalk, *Beyond Trek*,
 *Chess Champ*, *PowerPAINT* and others, and for ColecoVision games that
 know it. Both can be in at once. Without the ROM they run, but say nothing.
 
+How loud both cards speak beside the music and other sounds is *Sound*, *Speech
+Volume*: 100% to begin with, up to 200% if speech is hard to make out, or less,
+down to *Off*. It changes at once, and is the same in all profiles.
+
 ADAMtalk, for either card, shows a black screen if its disk is in when the ADAM
 is switched on. Start it from SmartWriter: put the disk in then, and choose
 *Computer Reset*.
@@ -121,7 +150,8 @@ The computer reset and the game reset are in the main menu too.
 
 ## Disks and data packs
 
-*Disks and Data Packs* in the menu has the six drives:
+*Disks and Data Packs* in the menu has the six drives (and the
+[hard drives](#hard-drives)):
 
 - **Disk drives 1 to 4**: disk images (`.dsk`), 160K for the ADAM's own
   drive, bigger for the later ones. Their sectors are 5:1 interleaved, as
@@ -202,9 +232,8 @@ as above:
 1. Start the ADAM from a copy of the TDOS disk and type `40itd45n`.
 2. Answer 3 (disk drive 1), A (RAM disk after the drives), and the size of the
    biggest disk for each disk drive: 7, 1418K, in drive 1 for the TDOS disk
-   itself. For the rest, 0 or N keeps things as they are. What is printed goes to a parallel printer, which BMAdam
-   doesn't have: to print, choose 5 (*LST:*) and 1 (*LPT:*) when it shows the
-   IOBYTE settings.
+   itself. For the rest, 0 or N keeps things as they are. TDOS then prints to
+   BMAdam's [parallel printer card](#the-parallel-printer-card).
 3. It writes TDOS to the hard drive and to the disk. That disk now starts it, and
    so does AJM's menu (F4, then F6). A to D are the hard drive's, E to H disk
    drives 1 to 4, I and J the data drives, K the RAM disk.
@@ -240,10 +269,11 @@ packs on it out of their drives.
 ## Profiles
 
 A profile is a machine of its own: ADAM or ColecoVision, the Super Game
-Module, the cartridge, the disks, data packs and hard drives, the hand controllers and
-the colours. One can be an ADAM with your SmartBASIC disks and another a
-ColecoVision with a game in it. Video, sound, network (and FujiNet) and the
-rest are the same in all.
+Module, the memory expander, the clock card and speech synthesizer, the video chip
+and the 80-column unit, the cartridge, the disks, data packs and hard drives, the
+hand controllers and the colours. One can be an ADAM with your SmartBASIC disks and another a
+ColecoVision with a game in it. Video, sound, the printers,
+network (with FujiNet and the modem) and the rest are the same in all.
 
 Without any there is just Main, the machine the settings in `bmadam.cfg`
 are for. *Profiles* in the menu has:
@@ -309,17 +339,18 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Item          | What it has |
 |---------------|-------------|
 | Cartridge     | Insert a cartridge (it starts), take it out |
-| Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one |
+| Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one, make a blank one. Hard drives 1 and 2: connect, take away, make one |
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
 | Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the speech synthesizer, the video chip, the 80-column unit, the keyboard as hand controller 1, the printer and the parallel printer card |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are, and the mouse or a gamepad as a spinner |
 | Snapshots     | Save the machine as it is, go back to one, delete one (see [Snapshots](#snapshots)) |
-| Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
+| Video         | Screen size, frame lock, resolution (Pi 5), CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, how loud speech is beside the rest, HDMI or the headphone jack |
 | Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet, the modem |
 | About         | Versions, the machine, the display, how fast the emulation runs |
+| Reboot, Shut Down | Starts the Pi again, or stops it (switching it off is fine too) |
 
 The menu's last line shows how fast the emulation runs, as a percentage of
 the real machine's speed. Under 100% the Pi can't keep up.
@@ -418,7 +449,7 @@ own setting.
 | 1, * and #              | Start, L, R | the digits, - and =          |
 
 The first two are an ordinary hand controller's left and right buttons. The
-speed roller is a USB mouse (below).
+speed roller is a USB mouse or the gamepad's stick (below).
 
 ### The mouse or a gamepad as a spinner
 
@@ -485,6 +516,10 @@ light grey on black, or green with the green monitor's colours.
 *Video*, *Colours* chooses the TMS9928A's colours: as its data sheet has
 them, black and white, stronger ones, or a green monitor's. *Show Disk
 Activity* shows a light at the bottom left while a drive is used.
+
+*Video* also has *CRT Effect* and *CRT Curvature*, for the look of an old TV, and
+*Smooth Scaling*, for soft pixels instead of sharp ones. These three start with the
+next reboot.
 
 ## Printer
 
@@ -584,7 +619,8 @@ MADAM7, Kermit-80 and *Modem Chess* are for the same modem.
 2. *Network*, *Modem (ADAMLink)*, *Add a Number*: a number of your choice
    (`555-1234`), the board's address and port (`bbs.example.com:23`), and a name.
    *Its Screens* is explained below.
-3. In ADAMLink II, *Enter Number* (F1), type the number, and *Dial* (F6). It
+3. Start ADAMLink II from its disk (*Telecommunicator*): *Enter Number* (F1), type
+   the number, and *Dial* (F6). It
    dials in pulses, as on a rotary telephone, so this takes some seconds, and
    BMAdam waits 2.5 more for another digit. It says when it calls, when it has
    connected, and when the other end hangs up.
@@ -592,7 +628,9 @@ MADAM7, Kermit-80 and *Modem Chess* are for the same modem.
    back, and *Hangup* is then F2.
 
 The phone book is `phonebook.txt` in the card's top folder, with a line for each
-number, so it can be edited on a computer or in the web UI too:
+number (100 at most). It can be changed on a computer too: take the card out, or
+download the file in the web UI's *Files*, change it and upload it again. BMAdam
+reads it at each call, so there is no need to reboot:
 
 ```
 # number  address:port          name
@@ -627,8 +665,8 @@ An IP address can be dialled without the phone book, as twelve digits
 (`192168001020`), and the port as five more (`06400`).
 
 *Speed* is 300 bits a second, as the modem had, or up to 9600: programs work with
-that as well, only faster. *Hang Up* ends a call. The modem only calls; it
-can't be called. A program that uses the ADAM's own 32 or 36 columns shows a
+that as well, only faster. *Hang Up* ends a call. *Modem at 5EH* takes the modem
+out of the ADAM, or puts it back. The modem only calls; it can't be called. A program that uses the ADAM's own 32 or 36 columns shows a
 board made for 80 as well as it can. A ColecoVision has no modem.
 
 ## Networking and the web UI
@@ -718,7 +756,7 @@ edited from the web UI.
 | Option              | Values                       | Default  | What it does |
 |---------------------|------------------------------|----------|--------------|
 | `colecovision`      | `0`, `1`                     | `0`      | A ColecoVision instead of an ADAM (Machine) |
-| `sgm`               | `0`, `1`                     | `1`      | The ColecoVision's Super Game Module (Machine) |
+| `sgm`               | `0`, `1`                     | `1`      | The Super Game Module, on an ADAM too (Machine) |
 | `memory_expander`   | `64`, `256`, `512`, `1024`, `2048` | `64` | The ADAM's memory expander, in K (Machine) |
 | `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
 | `synthesizer`       | `0`, `1`                     | `1`      | The ADAM Speech Synthesizer (Machine) |
@@ -771,7 +809,9 @@ edited from the web UI.
 
 BMAdam logs what it is doing, which helps when something doesn't work:
 the version, the display and sound set up, the ROMs found, the machine,
-the media in the drives, devices coming and going, and network status. Choose where it goes with `enable_logging` in
+the media in the drives, devices coming and going, network status, the modem's
+calls, and each printout, with the printer it is from (`ADAM printer:` or
+`Parallel printer:`). Choose where it goes with `enable_logging` in
 `cmdline.txt`:
 
 - **Off** (the default, also when `enable_logging` isn't set): no log.
@@ -797,6 +837,26 @@ shows what is in each drive.
 **A game asks for a number and the keyboard does nothing**: games read the
 hand controller's keypad, which the digits press (above); a gamepad's X and
 Y are 1 and 2.
+
+**The modem doesn't connect**: the message says why. *isn't in phonebook.txt*: the
+number dialled has no line there. *No network for the modem*: turn networking on
+(*Network*) and reboot. *can't be found*: the address is wrong, or the
+Pi has no internet. *doesn't answer*: the board is down, or the port is wrong. A
+board that hangs up at once may have its line in use; try later.
+
+**A bulletin board's screens are full of nonsense**: it draws with ANSI codes. Give
+its number `/text`, or `/ansi` with the 80-column unit (see
+[The modem](#the-modem)).
+
+**The game doesn't turn with the mouse or gamepad**: choose the right one of
+*Mouse as a Spinner* or *Gamepad as a Spinner* for the game (*Turbo*: Steering
+Wheel, *Victory*: Spinner 1 or Spinner, *Slither*: Roller Controller). It is
+*Not Used* until you do.
+
+**A program doesn't speak**: `al2.bin` has to be in the `roms` folder (see
+[ROMS.txt](ROMS.txt)), and *Sound*, *Speech Volume* not *Off*. Some programs come in
+one version for Eve's card and one for the ADAM Speech Synthesizer; BMAdam has
+both cards.
 
 **No picture**: uncomment `hdmi_safe=1` in `config.txt`. If that works, your
 display doesn't accept 720p at 60 Hz; try another `hdmi_mode`.

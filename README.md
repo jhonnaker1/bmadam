@@ -176,6 +176,10 @@ src/port/platform.c        The front end: the frame loop, settings, web UI reque
 src/port/machine.c         The ADAM on adamcore: cartridges (MegaCart), the drives
 src/port/keymap.c          The PC's keyboard as the ADAM's
 src/port/input.c           Hand controllers: gamepads, GPIO joysticks, the keyboard
+src/port/printer.c, paper.c  What the ADAM prints, as text files and pictures
+src/port/modem.c           The modem's calls over the network
+src/port/h19.c             The 80-column unit's terminal
+src/port/snapshots.c       Snapshots
 src/port/screen.c          The ADAM's picture to the display
 src/port/audio.c           The sound output
 src/port/roms.c            The ROMs on the card

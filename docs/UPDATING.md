@@ -4,14 +4,16 @@
 
 adamcore is a git submodule in `third_party/adamcore`:
 https://github.com/tschak909/adamcore (Thomas Cherryhomes's). BMAdam uses
-it unchanged: what it needed changed was contributed to adamcore (its pull
-requests 9 and 12 to 14). Everything specific to BMAdam is in `src/port/`:
+it unchanged: what it needed changed was contributed to adamcore (the pull
+requests are listed in [THIRD_PARTY.md](THIRD_PARTY.md)). Everything specific to BMAdam is in `src/port/`:
 
 | File | What it has to do with adamcore |
 |---|---|
 | `src/port/adamcore.mk` | The list of adamcore's source files to compile (its `adamcore-sources.cmake`, without `net_posix.c` and `net_win32.c`) |
 | `src/port/adamcore_net.c` | Its `src/net.h` functions, on the Pi's network (FujiNet-PC connects through them) |
-| `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device and controller calls; `adamcore_set_palette()` for the colours and `adamcore_get_machine_state()` (`include/adamcore_debug.h`) for the game mode; reads its VDP and clocks for the menu and the tests |
+| `src/port/machine.c` | Calls its API (`include/adamcore.h`): `adamcore_create()`, `adamcore_run_frame()`, the cartridge, block device, hard drive and controller calls, and those for the printers, the clock and speech cards, the serial port of the 80-column unit and the modem; `adamcore_set_palette()` for the colours and `adamcore_get_machine_state()` (`include/adamcore_debug.h`) for the game mode; reads its VDP and clocks for the menu and the tests |
+| `src/port/f18a.c` | The F18A in the place of its video chip (`adamcore_set_video_ops()`) |
+| `src/port/modem.c` | The telephone line of its ADAMLink modem |
 | `src/port/core_state.c` | Saves and loads the fields of its structs (`src/*.h`) for snapshots |
 
 To move to a newer adamcore:
@@ -23,8 +25,8 @@ To move to a newer adamcore:
    `src/port/adamcore.mk`.
 4. If its structs have changed (`git -C third_party/adamcore diff OLD NEW --
    src/*.h`), change `src/port/core_state.c` with them, and add one to `VERSION`
-   in `src/port/snapshots.c`: snapshots made before are then refused. The same
-   goes for `f18a_state()` when pico9918-core is updated.
+   in `src/port/snapshots.c`. Snapshots made before are then refused, unless
+   `FIRST_VERSION` still allows them and the code can read them. The same goes for `f18a_state()` when pico9918-core is updated.
 5. Build and test on the PC first: `tools/hostsim/run_tests.sh` (with
    `BMADAM_ROMS` and `BMADAM_MEDIA` set, see `docs/SIMULATOR.md`), and try
    some software in the live simulator (`tools/hostsim/live.sh`). Then

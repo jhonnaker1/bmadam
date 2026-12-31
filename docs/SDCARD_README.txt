@@ -8,7 +8,7 @@ Pi from it (Pi 5, 500, 4, 400, 3, Zero 2 W, 2, Zero), with a USB keyboard
 The ROMs: Coleco's are copyrighted, so they are not included. Copy yours
 into the roms folder (see roms/README.txt): OS7.ROM (the ColecoVision's
 BIOS), EOS.ROM and WRITER.ROM (the ADAM's), or MAME's adam set, unzipped.
-A ColecoVision needs only OS7.ROM.
+A ColecoVision needs only OS7.ROM. Speech needs one more, al2.bin.
 
 The ADAM starts SmartWriter. F12, Disks and Data Packs: a drive, Insert and
 Start the ADAM from It, and choose a disk (.dsk, in disks) or a data pack
@@ -21,6 +21,8 @@ the card's top folder in the menu's file browser.
 
   F12        BMAdam's menu          F11        keyboard: ADAM's / controller
   Shift+F12  saves a screen capture on the card
+  Ctrl+F12   saves a snapshot, to go on from later (F12, Snapshots)
+  Shift+F11  the 80-column unit's screen, or the ADAM's
   F1-F6      Smart Keys I-VI        F7-F10     WILD CARD, UNDO, MOVE, STORE
   Home       HOME                   End        CLEAR
   Esc        ESCAPE/WP              Caps Lock  LOCK
@@ -37,6 +39,10 @@ disks, data packs and cartridges.
 
 Updating: the web UI's Update page installs a new release's zip, or copy
 the zip here as bmadam-update.zip and start BMAdam.
+
+Made on this card when they are first used: printouts (what the ADAM prints),
+snapshots, screencaptures, harddisks, profiles, and phonebook.txt, the numbers the
+ADAM's modem can call (F12, Network, Modem).
 
 No need to shut down: just switch it off.
 

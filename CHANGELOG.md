@@ -12,7 +12,7 @@
   roller controller (Hand Controllers, Gamepad as a Spinner)
 - *Speech Volume*, in the Sound menu: how loud the speech cards are beside the rest
 - The log says which of the two printers a printout is from
-- Snapshots of 0.7.0 and 0.8.0 still open
+- Snapshots of 0.8.0 still open
 
 ## 0.8.0 – 2026-12-31
 

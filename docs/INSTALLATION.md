@@ -4,10 +4,9 @@
 
 - A Raspberry Pi: a Pi 5, Pi 500 or Pi 500+, a Pi 4 Model B or Pi 400, a
   Pi 3 Model B, B+ or A+, a Pi Zero 2 W, a Pi 2 Model B, or a Pi Zero or
-  Zero W (how fast each runs it hasn't been measured yet; see the User
-  Guide)
+  Zero W. BMAdam has only been tried on a Pi 5, which runs it at full speed
 - A microSD card (BMAdam itself needs only a few MB; disk images and data
-  packs are tiny)
+  packs are tiny, and a hard drive's image takes 25 or 50 MB)
 - An HDMI display, ideally one that accepts 720p at 60 Hz
 - A USB keyboard; a USB gamepad if you like
 - Your ADAM ROMs (see below)
@@ -33,7 +32,8 @@ copying the files.
 Coleco's ROMs are copyrighted, so BMAdam can't include them. Copy yours
 into the `roms` folder: `OS7.ROM` (the ColecoVision's BIOS), `EOS.ROM` and
 `WRITER.ROM` (the ADAM's), or MAME's `adam` set, unzipped. A
-ColecoVision needs only the BIOS. See [ROMS.txt](ROMS.txt).
+ColecoVision needs only the BIOS. Speech needs one more, `al2.bin`. See
+[ROMS.txt](ROMS.txt).
 
 ## First boot
 
@@ -67,7 +67,9 @@ you changed and backs up the rest: see [UPDATER.md](UPDATER.md).
 By hand, or from an older version: copy the new release's files over the
 old ones, except for files you have changed: `config.txt` and
 `cmdline.txt` if you edited them. Your settings (`bmadam.cfg`,
-`wpa_supplicant.conf`), your profiles, ROMs, disk images, data packs and cartridges are not in the release zip and stay as they are.
+`wpa_supplicant.conf`, `phonebook.txt`), your profiles, snapshots, printouts, ROMs,
+disk images, data packs, hard drives and cartridges are not in the release zip and
+stay as they are.
 
 With networking on, a new kernel (`kernel_2712.img` for a Pi 5, 500 or
 500+, `kernel8-rpi4.img` for a Pi 4 or 400, `kernel8-32.img` for a Pi 3 or
