@@ -14,5 +14,7 @@
 /* Between frames. Loading can't fail: the caller has checked that the snapshot is
    whole and that the machine is built as the one it is of. */
 void core_state(struct snapshot_io *io, adamcore *c);
+/* The modem's part of it, from version 2 of the snapshots. */
+void core_modem_state(struct snapshot_io *io, adamcore *c);
 
 #endif /* BMADAM_CORE_STATE_H_ */

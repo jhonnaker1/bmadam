@@ -201,6 +201,12 @@ mkdir -p "$OUT/printer"
     fail printer "see out/printer/log.txt"
 grep -E "^(PASS|FAIL)" "$OUT/printer/log.txt"
 
+echo "Bulletin boards' screens (bbs_text_test.c)"
+mkdir -p "$OUT/bbs_text"
+"$HERE/build/bbs_text_test" > "$OUT/bbs_text/log.txt" 2>&1 ||
+    fail bbs_text "see out/bbs_text/log.txt"
+cat "$OUT/bbs_text/log.txt"
+
 echo "The 80-column terminal (h19_test.c)"
 mkdir -p "$OUT/h19"
 "$HERE/build/h19_test" > "$OUT/h19/log.txt" 2>&1 ||
@@ -418,7 +424,7 @@ if [ -n "$ROMS" ]; then
     echo "The printer"
     # SmartWriter starts as a typewriter: what is typed is printed at once.
     run typewriter 60 "" "300 type Hello ADAM\n$(key $ENTER 400)410 type two\n600 quit\n" "$ROMS"
-    check_log typewriter "Printer: printing to .*printouts/000001-adam\.txt" "typing starts a printout"
+    check_log typewriter "ADAM printer: printing to .*printouts/000001-adam\.txt" "typing starts a printout"
     check_cfg typewriter printouts/000001-adam.txt "^ +Hello ADAM$" "with what was typed"
     check_cfg typewriter printouts/000001-adam.txt "^ +two$" "and its next line"
     # Digits: SmartWriter reads the keypad too, and mustn't get them twice.
@@ -458,6 +464,7 @@ PY
     run parallel 60 "disk1=print.dsk" "700 quit\n" "$ROMS"
     check_cfg parallel printouts/000001-print.txt "^Hello card$" "a program's text, without its printer codes"
     check_cfg parallel printouts/000001-print.txt "^Two$" "and its next line"
+    check_log parallel "Parallel printer: printing to .*000001" "which the log names as the card's"
     check_log parallel "a picture, saved to .*printouts/000002-print.png" "and the page with its picture"
     if python3 - "$OUT/parallel/printouts/000002-print.png" <<'PY'
 import struct, sys, zlib
@@ -568,6 +575,100 @@ PY
         fi
     fi
     spin "" "300 mouse 40 40 1\n" 000040 "nothing unless it is chosen"
+    # A gamepad's: its stick (pushed all the way two steps a frame, and slower
+    # the less it is), and its D-pad only if it has no stick.
+    STICK="300 axis 0 65535 32768\n310 axis 0 32768 32768\n"
+    pad() { spin "joy1=usb1 $1" "10 pad 0 0\n10 axis 0 32768 32768\n$2" "$3" "$4"; }
+    pad "pad_spinner=spinner" "$STICK" EC0040 "a gamepad's stick to the right, ten frames"
+    pad "pad_spinner=spinner" "300 axis 0 18884 32768\n310 axis 0 32768 32768\n" 060040 "pushed less, and to the left"
+    pad "pad_spinner=spinner" "300 axis 0 36000 30000\n400 axis 0 32768 32768\n" 000040 "not when it only isn't quite in the middle"
+    pad "pad_spinner=spinner pad_speed=slow mouse_reverse=1" "$STICK" 0A0040 "slow, the other way"
+    pad "pad_spinner=roller" "300 axis 0 65535 65535\n310 axis 0 32768 32768\n" EC1440 "as the roller controller"
+    pad "pad_spinner=spinner" "300 pad 0 0x8000\n310 pad 0 0\n" 000040 "the D-pad stays the hand controller's"
+    pad "pad_spinner=wheel" "300 pad 0 0x8000\n300 axis 0 -1 -1\n310 pad 0 0\n" EC0040 "it is the wheel without a stick"
+    pad "" "$STICK" 000040 "and no gamepad's unless it is chosen"
+
+    echo "The modem"
+    # A disk that does as ADAMLink II: starts the 8251 at 5EH, dials 555-1234 in pulses
+    # of its DTR, waits for the carrier and shows what comes; at the ">" it sends "hi"
+    # and a Return, and once the carrier has gone, a "*".
+    MODEMPORT=29996
+    mkdir -p "$OUT/modem"
+    python3 - "$OUT/modem/call.dsk" <<'PY'
+import sys
+code, labels, uses = bytearray(), {}, []
+org = 0xC800
+def b(h): code.extend(bytes.fromhex(h))
+def label(n): labels[n] = org + len(code)
+def word(op, n): b(op); uses.append((len(code), n)); b('0000')
+def rel(op, n): b(op); uses.append((len(code), '~' + n)); b('00')
+b('F3 3100D8')
+for v in (0x80, 0x80, 0x40, 0xCF, 0x25): b('3E%02X D35F' % v)
+b('3E06 D3BF 3E82 D3BF AF D3BF 3E58 D3BF')                          # the names, from the top
+b('0E0A'); word('CD', 'wait')                   # a second
+b('3E27 D35F 0E0A'); word('CD', 'wait')
+word('21', 'number')
+label('digit'); b('7E 23 B7'); rel('28', 'dialled'); b('47')
+label('pulse'); b('3E25 D35F 0E3C'); word('CD', 'ms'); b('3E27 D35F 0E28'); word('CD', 'ms')
+rel('10', 'pulse'); b('0E08'); word('CD', 'wait'); rel('18', 'digit')
+label('dialled'); b('DB5F 17'); rel('30', 'dialled')     # a carrier
+label('talk'); b('DB5F 17'); rel('30', 'gone'); b('DB5F E602'); rel('28', 'talk')
+b('DB5E D3BE FE3E'); rel('20', 'talk')
+word('21', 'answer')
+label('say'); b('7E 23 B7'); rel('28', 'talk'); b('47')
+label('full'); b('DB5F E604'); rel('28', 'full'); b('78 D35E'); rel('18', 'say')
+label('gone'); b('3E2A D3BE 3E25 D35F'); label('end'); rel('18', 'end')
+label('wait'); b('C5 0E64'); word('CD', 'ms'); b('C1 0D'); rel('20', 'wait'); b('C9')   # C tenths
+label('ms'); b('C5'); label('ms1'); b('06FF'); label('ms2'); b('00'); rel('10', 'ms2'); b('0D')
+rel('20', 'ms1'); b('C1 C9')                    # C times 1.2 ms
+label('number'); b('05 05 05 01 02 03 04 00')
+label('answer'); b('68 69 0D 00')
+for at, n in uses:
+    if n[0] == '~':
+        code[at] = (labels[n[1:]] - org - at - 1) & 0xFF
+    else:
+        code[at:at + 2] = labels[n].to_bytes(2, 'little')
+open(sys.argv[1], 'wb').write(bytes(code).ljust(160 * 1024, b'\0'))
+PY
+    printf "# Numbers\n\n555-1234 127.0.0.1:$MODEMPORT The Test Board\n555-0000 127.0.0.1:1 Nobody" > "$OUT/modem/phonebook.txt"
+    python3 "$HERE/fake_bbs.py" $MODEMPORT > "$OUT/modem/bbs.log" &
+    BBS=$!
+    export BMADAM_IP=127.0.0.1
+    run modem 60 "disk1=call.dsk modem_speed=1200" "2500 text\n2501 quit\n" "$ROMS"
+    wait $BBS
+    check_log modem "Modem: Calling The Test Board" "the number a program dials is looked up"
+    check_log modem "Modem: Connected: The Test Board" "and called"
+    check_text modem "WELCOME.*>HIBYE\*" "it is told what comes, and when they hang up"
+    # Its answers (DO ECHO once, WILL TERMINAL-TYPE, WONT NAWS, the type), then "hi"
+    # and telnet's CR NUL.
+    if grep -q "^fffd01fffb18fffc1ffffa180044554d42fff068690d00$" "$OUT/modem/bbs.log"; then
+        pass "modem: telnet is answered for it, and what it sends arrives"
+    else
+        fail modem "not what the board should get (see out/modem/bbs.log)"
+    fi
+    check_log modem "Modem: The Test Board has hung up" "the log has the end of the call"
+    printf "555-1234 127.0.0.1:$MODEMPORT/ansi The Test Board" > "$OUT/modem/phonebook.txt"
+    python3 "$HERE/fake_bbs.py" $MODEMPORT > "$OUT/modem/bbs.log" &
+    BBS=$!
+    run modem 60 "disk1=call.dsk modem_speed=1200" "2500 text\n2501 quit\n" "$ROMS"
+    wait $BBS
+    # WILL NAWS and 80 by 24, and another type.
+    if grep -q "^fffd01fffb18fffb1ffffa1f00500018fff0fffa1800414e5349fff068690d00$" "$OUT/modem/bbs.log"; then
+        pass "modem: /ansi in the phone book tells the board of 80 columns and ANSI"
+    else
+        fail modem "not what the board should get with /ansi (see out/modem/bbs.log)"
+    fi
+    printf "555-1234 127.0.0.1:1 Nobody" > "$OUT/modem/phonebook.txt"
+    run modem 60 "disk1=call.dsk" "2000 text\n2001 quit\n" "$ROMS"
+    check_log modem "Modem: Nobody doesn't answer" "a board that isn't there"
+    rm "$OUT/modem/phonebook.txt"
+    run modem 60 "disk1=call.dsk" "2000 text\n2001 quit\n" "$ROMS"
+    check_log modem "Modem: 5551234 isn't in phonebook.txt" "a number nobody has"
+    # Menu, Network (ten down), Modem (eleven down), Add a Number (two down).
+    run modem 60 "disk1=none" "$(key $F12 300)$(downs 10 310)$(key $ENTER 420)$(downs 11 430)$(key $ENTER 550)560 shot a.ppm\n$(downs 2 570)$(key $ENTER 610)620 type 555-9\n$(key $ENTER 680)700 type bbs.example.com:2323\n$(key $ENTER 850)870 type My Board\n$(key $ENTER 950)$(downs 1 970)$(key $ENTER 990)1010 shot b.ppm\n1011 quit\n" "$ROMS"
+    check_cfg modem phonebook.txt "^555-9 bbs.example.com:2323/text My Board$" "a number added in the menu"
+    differ modem a b
+    unset BMADAM_IP
 
     echo "The memory expander"
     # A disk that starts a program writing each 64K bank's number (port 42H)
@@ -783,6 +884,9 @@ PY
     head -c 2048 /dev/zero > "$OUT/speechroms/SP0256-AL2.BIN"
     run nospeech 60 "" "60 quit\n" "$OUT/speechroms"
     check_log nospeech "isn't an SP0256-AL2's" "one that isn't its is not"
+    # Menu, Sound (nine down), Speech Volume (one down), one down from 100%.
+    run speechvolume 60 "" "$(key $F12 100)$(downs 9 110)$(key $ENTER 160)$(downs 1 170)$(key $ENTER 180)$(downs 1 190)$(key $ENTER 200)220 quit\n" "$ROMS"
+    check_cfg speechvolume bmadam.cfg "^speech_volume=75" "Speech Volume: 75%"
     echo "The speech synthesizer"
     # A disk that starts a program showing the ADAM Speech Synthesizer's status
     # (port 44H) after its reset (45H), right after a sound is sent (43H), and
@@ -1270,6 +1374,17 @@ PY
         check_text snapother "A0>" "a ColecoVision becomes the ADAM it was"
         check_cfg snapother bmadam.cfg "^disk1=./disks/cpm.dsk" "with its disk"
         check_cfg snapother bmadam.cfg "^video_chip=tms9928a" "and its settings, kept in bmadam.cfg"
+        # One of 0.7.0's or 0.8.0's, whose machine had no modem.
+        mkdir -p "$OUT/snapold"
+        cp -R "$OUT/snap/disks" "$OUT/snap/snapshots" "$OUT/snapold/"
+        python3 - "$OUT/snapold/snapshots/000001-cpm.snap" <<'PY'
+import struct, sys, zlib
+b = open(sys.argv[1], 'rb').read()
+state = zlib.decompress(b[20:])[:-24]
+open(sys.argv[1], 'wb').write(b[:8] + struct.pack('<III', 1, len(state), zlib.crc32(state)) + zlib.compress(state))
+PY
+        run snapold 60 "colecovision=1 video_chip=f18a" "${RESTORE}300 text\n301 quit\n" "$ROMS"
+        check_text snapold "A0>" "a snapshot from before the modem"
         # What can't be gone back to leaves the machine alone.
         for bad in changed nodisk damaged; do
             mkdir -p "$OUT/snap$bad"

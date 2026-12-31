@@ -33,6 +33,7 @@
 #include "../host.h"
 #include "bmadam.h"
 #include "osd.h"
+#include "modem.h"
 #include "printer.h"
 #include "adam_machine.h"
 #include "profiles.h"
@@ -238,6 +239,18 @@ const char *bmadam_columns80_value(int unit)
 	return columns80_values[unit];
 }
 
+static int speech_volume_setting(void)
+{
+	int v = host_option_int("speech_volume", 100);
+	return v < 0 ? 0 : v > SPEECH_VOLUME_MAX ? SPEECH_VOLUME_MAX : v;
+}
+
+static int modem_speed_setting(void)
+{
+	int bps = host_option_int("modem_speed", 300);
+	return bps < 300 ? 300 : bps > 9600 ? 9600 : bps;
+}
+
 const char *bmadam_machine_text(void)
 {
 	return bmadam_machine_name(bmadam_colecovision());
@@ -291,6 +304,9 @@ static int start_machine(void)
 	s.synthesizer = bmadam_setting_on("synthesizer", TRUE);
 	s.f18a = bmadam_f18a();
 	s.columns80 = bmadam_columns80();
+	s.speech_volume = speech_volume_setting();
+	s.modem = !s.colecovision && bmadam_setting_on("modem", TRUE) ? &bmadam_phone_line : NULL;
+	s.modem_speed = modem_speed_setting();
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;
 	for (d = 0; d < ADAM_DRIVES; d++) {
@@ -943,6 +959,7 @@ void bmadam_main(void)
 
 		/* A frame: the machine runs until its next vertical retrace. */
 		adam_run_frame();
+		modem_poll();
 		bmadam_sound_frame();
 
 		if (!osd_view) {

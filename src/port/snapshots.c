@@ -51,7 +51,8 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif
 
-#define VERSION 1
+#define VERSION 3                   /* 2: the modem, 3: the 80-column unit's ANSI */
+#define FIRST_VERSION 1             /* that can still be read */
 #define HEADER 20
 #define RAW_MAX (8u << 20)          /* more than any can have */
 
@@ -81,7 +82,7 @@ struct setup {
 
 /* The one opened, and the machine's now. */
 static uint8_t *raw;
-static uint32_t raw_size, state_at;
+static uint32_t raw_size, raw_version, state_at;
 static struct setup wanted, now;
 
 static void put32(uint8_t *p, uint32_t v)
@@ -176,7 +177,7 @@ static int write_file(const char *path, const uint8_t *data, size_t size)
 /* The snapshot as a file has it, or NULL without the memory for it. */
 static uint8_t *pack(size_t *size)
 {
-	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0};
+	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0, VERSION};
 	uint8_t *plain, *packed;
 	uLongf n;
 	int i;
@@ -195,7 +196,7 @@ static uint8_t *pack(size_t *size)
 	packed = malloc(HEADER + n);
 	if (plain == NULL || packed == NULL)
 		goto fail;
-	io = (struct snapshot_io) {SNAPSHOT_SAVE, plain, 0};
+	io = (struct snapshot_io) {SNAPSHOT_SAVE, plain, 0, VERSION};
 	setup_io(&io, &now, 0);
 	adam_state(&io);
 	if (compress2(packed + HEADER, &n, plain, io.at, 1) != Z_OK)
@@ -330,7 +331,8 @@ static int read_file(const char *path, char *why, size_t why_size)
 		snprintf(why, why_size, "That isn't one of BMAdam's snapshots.");
 		goto out;
 	}
-	if (get32(head + 8) != VERSION) {
+	raw_version = get32(head + 8);
+	if (raw_version < FIRST_VERSION || raw_version > VERSION) {
 		snprintf(why, why_size, "It was made by another version of BMAdam, which had "
 		         "something else in its snapshots.");
 		goto out;
@@ -391,7 +393,7 @@ enum snapshot_answer bmadam_snapshot_open(const char *path, char *why, size_t wh
 	bmadam_snapshot_close();
 	if (!read_file(path, why, why_size))
 		return SNAPSHOT_NO;
-	io = (struct snapshot_io) {SNAPSHOT_LOAD, raw, 0};
+	io = (struct snapshot_io) {SNAPSHOT_LOAD, raw, 0, raw_version};
 	memset(&wanted, 0, sizeof wanted);
 	/* Its size is only as sure as the check sum: a file made to be wrong isn't. */
 	if (raw_size < 4 + SETUP_KEYS * 2 + SUMS * 4 || !setup_io(&io, &wanted, raw_size)
@@ -487,7 +489,7 @@ static int build(void)
 
 int bmadam_snapshot_restore(char *why, size_t why_size)
 {
-	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0};
+	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0, raw_version};
 	if (raw == NULL)
 		return FALSE;
 	if (!build()) {
@@ -502,7 +504,7 @@ int bmadam_snapshot_restore(char *why, size_t why_size)
 	bmadam_release_keys();
 	bmadam_new_program();
 	bmadam_printer_finish();
-	io = (struct snapshot_io) {SNAPSHOT_LOAD, raw + state_at, 0};
+	io = (struct snapshot_io) {SNAPSHOT_LOAD, raw + state_at, 0, raw_version};
 	adam_state(&io);
 	printf("BMAdam: went back to a snapshot\n");
 	return TRUE;

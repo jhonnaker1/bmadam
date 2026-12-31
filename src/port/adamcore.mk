@@ -17,6 +17,7 @@ ADAMCORE_ROOT ?= .
 ADAMCORE := $(ADAMCORE_ROOT)/third_party/adamcore
 
 ADAMCORE_SRCS = \
+	adamlink.c \
 	adamnet.c \
 	ay8910.c \
 	boip.c \
@@ -40,10 +41,12 @@ ADAMCORE_PORT_SRCS = \
 	blank_media.c \
 	core_state.c \
 	f18a.c \
+	bbs_text.c \
 	h19.c \
 	input.c \
 	keymap.c \
 	machine.c \
+	modem.c \
 	paper.c printer.c \
 	roms.c \
 	screen.c \

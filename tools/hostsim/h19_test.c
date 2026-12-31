@@ -156,6 +156,41 @@ int main(void)
 	SEND("\033rA\033t\033[\033<ok");
 	check(line_is(0, "ok"), "ESC r and those it doesn't have show nothing");
 
+	/* ESC [, as bulletin boards send it. */
+	letters();
+	SEND("\033[3;5HX\033[2AY\033[10CZ\033[4D-");
+	check(line_is(2, "C   X") && line_is(0, "A    Y       -  Z"), "ESC [: the cursor's moves");
+	SEND("\033[99;99H");
+	check(cursor_is(23, 79), "ESC [ H stays on the screen");
+	SEND("\033[3;2H\033[K\033[5;1H\033[1K\033[7;1H\033[2K\033[9;1H\033[J");
+	check(first_column("ABCD F H                 ") && line_is(2, "C"), "ESC [ J and ESC [ K");
+	letters();
+	SEND("\033[2;3H\033[2M\033[L");
+	check(first_column("A DEFGHIJKLMNOPQRSTUVWX  ") && cursor_is(1, 2), "ESC [ L and ESC [ M");
+	SEND("\033[1;1Habcdef\033[1;2H\033[2P\033[3@\033[7GX\033[1X");
+	check(line_is(0, "a   deX"), "ESC [ P, ESC [ @ and ESC [ X");
+	SEND("\033[5;6H\033[s\033[2J");
+	check(first_column("                         ") && cursor_is(0, 0), "ESC [ 2 J");
+	SEND("\033[u\033[6n");
+	check(h19_answer() == 0x1b && h19_answer() == '[' && h19_answer() == '5' && h19_answer() == ';'
+	      && h19_answer() == '6' && h19_answer() == 'R' && h19_answer() == -1,
+	      "ESC [ s and u, and ESC [ 6 n");
+	h19_power(0);
+	SEND("\033[7ma\033[0mb\033[30;47mc\033[37;44md\033[1;33;40me");
+	check((cells[0][0] & REVERSE) && !(cells[0][1] & REVERSE) && (cells[0][2] & REVERSE)
+	      && !(cells[0][3] & REVERSE) && !(cells[0][4] & REVERSE) && line_is(0, "abcde"),
+	      "ESC [ m: reverse, and dark on light");
+	h19_power(0);
+	SEND("\033[12mD[ \\_01\033[7m[\033[0;10mD");
+	check(cells[0][0] == GRAPHICS + 'a' - 0x5e && cells[0][1] == (BLANK | REVERSE)
+	      && cells[0][2] == BLANK && cells[0][3] == ((GRAPHICS + 'p' - 0x5e) | REVERSE)
+	      && cells[0][4] == GRAPHICS + 'p' - 0x5e && cells[0][5] == SHADE
+	      && cells[0][6] == GRAPHICS + 'i' - 0x5e && cells[0][7] == BLANK
+	      && cells[0][8] == 'D' - 0x20, "ESC [ 12 m: a PC's characters");
+	h19_power(0);
+	SEND("\033<a\033Eb\0337\033Dc\0338d\033[?2h\033Hx");
+	check(line_is(0, "x") && line_is(1, "bd") && line_is(2, " c"), "ESC <, and ESC [ ? 2 h back");
+
 	h19_power(0);
 	SEND("\033f\033g");
 	check(h19_events() == 0, "ESC f and ESC g are Eve's");

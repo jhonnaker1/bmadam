@@ -26,7 +26,8 @@
  *
  * The USB mouse can be a spinner (mouse=): a steering wheel, a Super Action
  * Controller's speed roller, or the roller controller. Its buttons are then
- * that hand controller's as well.
+ * that hand controller's as well. So can a gamepad (pad_spinner=): its stick, or its
+ * D-pad if it has none.
  *
  * Shift+F12 takes a screen capture (screen_capture.c), and Shift+F11 switches
  * the display between the ADAM's screen and its 80-column unit's (h19.c).
@@ -142,6 +143,11 @@ static int mouse_use = -1, mouse_speed = -1, mouse_reverse = -1;
 static int mouse_rest[2];      /* less than a step, for the next frame */
 static int mouse_buttons;
 
+/* A gamepad's: pushed all the way, steps in a hundred frames. */
+static const int pad_steps[MOUSE_SPEEDS] = {100, 200, 400};
+static int pad_use = -1, pad_speed = -1;
+static long pad_rest[2];
+
 static int choice(const char *name, const char *const *values, int n, int default_value)
 {
 	const char *value = bmadam_option(name, values[default_value]);
@@ -200,6 +206,47 @@ void bmadam_set_mouse_reverse(int on)
 	bmadam_save_setting("mouse_reverse", on ? "1" : "0");
 }
 
+static const char *const pad_names[PADSPIN_USES] = {
+	"Not Used", "Steering Wheel", "Spinner", "Roller Controller"
+};
+static const char *const pad_values[PADSPIN_USES] = {"none", "wheel", "spinner", "roller"};
+
+const char *bmadam_pad_spinner_name(int use)
+{
+	return use >= 0 && use < PADSPIN_USES ? pad_names[use] : "";
+}
+
+int bmadam_pad_spinner(void)
+{
+	if (pad_use < 0)
+		pad_use = choice("pad_spinner", pad_values, PADSPIN_USES, PADSPIN_NONE);
+	return pad_use;
+}
+
+void bmadam_set_pad_spinner(int use)
+{
+	if (use < 0 || use >= PADSPIN_USES)
+		return;
+	pad_use = use;
+	pad_rest[0] = pad_rest[1] = 0;
+	bmadam_save_setting("pad_spinner", pad_values[use]);
+}
+
+int bmadam_pad_speed(void)
+{
+	if (pad_speed < 0)
+		pad_speed = choice("pad_speed", speed_values, MOUSE_SPEEDS, 1);
+	return pad_speed;
+}
+
+void bmadam_set_pad_speed(int speed)
+{
+	if (speed < 0 || speed >= MOUSE_SPEEDS)
+		return;
+	pad_speed = speed;
+	bmadam_save_setting("pad_speed", speed_values[speed]);
+}
+
 /* The mouse moved BY counts: turns hand controller N's spinner. */
 static void turn(int n, int by)
 {
@@ -209,6 +256,64 @@ static void turn(int n, int by)
 	mouse_rest[n] -= steps * counts;
 	if (steps != 0)
 		adam_spinner(n, steps);
+}
+
+#define PUSH_MAX   32767
+#define PUSH_REST  5000          /* the stick is let go */
+
+/* A frame with a stick pushed BY, up to PUSH_MAX either way: turns hand controller N's
+   spinner. */
+static void pad_turn(int n, long by)
+{
+	const long one = 100L * (PUSH_MAX - PUSH_REST);
+	long steps, much = by < 0 ? -by : by;
+	if (much <= PUSH_REST) {
+		pad_rest[n] = 0;
+		return;
+	}
+	much = (much - PUSH_REST) * pad_steps[bmadam_pad_speed()];
+	pad_rest[n] += (by < 0) != (bmadam_mouse_reverse() != 0) ? -much : much;
+	steps = pad_rest[n] / one;
+	pad_rest[n] -= steps * one;
+	if (steps != 0)
+		adam_spinner(n, (int) steps);
+}
+
+/* Hand controller N's gamepad turns its spinner, if it is to: takes that out of STATE
+   (HOST_PAD_*) and the stick (AX, AY), and returns what is left for the hand
+   controller. */
+static int pad_as_spinner(int n, int state, int *ax, int *ay)
+{
+	int use = bmadam_pad_spinner();
+	long x, y;
+	if (use == PADSPIN_NONE || (use != PADSPIN_OWN && n != 0))
+		return state;
+	if (*ax >= 0) {
+		/* The D-pad stays the hand controller's; STATE has the stick's directions
+		   as well. */
+		x = *ax - 32768L;
+		y = *ay - 32768L;
+		if (*ax < STICK_LOW)
+			state &= ~HOST_PAD_LEFT;
+		if (*ax > STICK_HIGH)
+			state &= ~HOST_PAD_RIGHT;
+		if (*ay < STICK_LOW)
+			state &= ~HOST_PAD_UP;
+		if (*ay > STICK_HIGH)
+			state &= ~HOST_PAD_DOWN;
+		*ax = *ay = -1;
+	} else {
+		x = state & HOST_PAD_LEFT ? -PUSH_MAX : state & HOST_PAD_RIGHT ? PUSH_MAX : 0;
+		y = state & HOST_PAD_UP ? -PUSH_MAX : state & HOST_PAD_DOWN ? PUSH_MAX : 0;
+		state &= ~(HOST_PAD_LEFT | HOST_PAD_RIGHT);
+		if (use == PADSPIN_ROLLER)
+			state &= ~(HOST_PAD_UP | HOST_PAD_DOWN);
+	}
+	/* The directions are the mouse's. */
+	pad_turn(n, -x);
+	if (use == PADSPIN_ROLLER)
+		pad_turn(1, y);
+	return state;
 }
 
 void bmadam_drop_mouse(void)
@@ -242,6 +347,8 @@ void bmadam_reload_joysticks(void)
 	super_action[0] = super_action[1] = -1;
 	mouse_use = mouse_speed = mouse_reverse = -1;
 	mouse_rest[0] = mouse_rest[1] = 0;
+	pad_use = pad_speed = -1;
+	pad_rest[0] = pad_rest[1] = 0;
 	for (n = 0; n < 2; n++) {
 		bmadam_joystick_source(n);
 		adam_controller(n, 0, -1);
@@ -488,6 +595,7 @@ static int controller(int n, int *keypad_key)
 			state = 0;
 		if (pad_last_menu[pad])
 			state &= ~(HOST_PAD_SELECT | HOST_PAD_START);
+		state = pad_as_spinner(n, state, &ax, &ay);
 		if ((state & HOST_PAD_LEFT) || (ax >= 0 && ax < STICK_LOW))
 			bits |= HAND_LEFT;
 		else if ((state & HOST_PAD_RIGHT) || ax > STICK_HIGH)
@@ -567,7 +675,7 @@ static void pads(void)
 	/* The steering wheel has only its pedal (the left button), so games for
 	   it have the second hand controller's keypad and stick (Turbo's gears):
 	   one keyboard or gamepad is both. */
-	if (bmadam_mouse_use() == MOUSE_WHEEL) {
+	if (bmadam_mouse_use() == MOUSE_WHEEL || bmadam_pad_spinner() == PADSPIN_WHEEL) {
 		bits[1] |= bits[0] & ~(HAND_FIRE_L | HAND_FIRE_R);
 		bits[0] &= HAND_FIRE_L | HAND_FIRE_R;
 		if (keypad[1] < 0)

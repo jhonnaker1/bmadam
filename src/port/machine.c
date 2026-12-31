@@ -459,6 +459,7 @@ int adam_start(const struct adam_settings *s)
 	adamcore_config cfg;
 	int i;
 	if (core != NULL) {
+		adam_set_modem(NULL);   /* hangs up */
 		adamcore_destroy(core);
 		core = NULL;
 	}
@@ -487,7 +488,9 @@ int adam_start(const struct adam_settings *s)
 	adam_set_printer_card(s->printer_card);
 	adam_set_clock(s->clock);
 	adam_set_synthesizer(s->synthesizer);
+	adam_set_speech_volume(s->speech_volume);
 	adam_set_columns80(s->columns80);
+	adam_set_modem(s->modem);
 	for (i = 0; i < ADAM_HARD_DRIVES; i++)
 		hard_drive_connect(i);
 	cart_install();
@@ -526,6 +529,32 @@ void adam_set_synthesizer(int on)
 	settings.synthesizer = on;
 	if (core != NULL && !adamcore_set_synthesizer(core, on, settings.speech, 0x800))
 		printf("BMAdam: the speech ROM isn't an SP0256-AL2's\n");
+}
+
+void adam_set_speech_volume(int percent)
+{
+	settings.speech_volume = percent;
+	if (core != NULL)
+		adamcore_set_speech_volume(core, percent);
+}
+
+void adam_set_modem(const struct adam_line *line)
+{
+	adamcore_modem_ops ops;
+	settings.modem = line;
+	if (core == NULL)
+		return;
+	if (line != NULL)
+		ops = (adamcore_modem_ops) {line->dial, line->hang_up, line->carrier, line->send,
+		                            line->receive};
+	adamcore_set_modem(core, line != NULL ? &ops : NULL, settings.modem_speed, NULL);
+}
+
+void adam_set_modem_speed(int bps)
+{
+	settings.modem_speed = bps;
+	if (core != NULL)
+		adamcore_set_modem_speed(core, bps);
 }
 
 /* ---- The 80-column unit --------------------------------------------------------- */
@@ -754,6 +783,8 @@ void adam_state(struct snapshot_io *io)
 		h19_state(io);
 	if (settings.f18a)
 		f18a_state(io);
+	if (io->version >= 2)
+		core_modem_state(io, core);
 	if (io->way != SNAPSHOT_LOAD)
 		return;
 	cart_bank = cart_banks > 0 ? bank % cart_banks : 0;

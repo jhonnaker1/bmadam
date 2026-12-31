@@ -3,7 +3,7 @@
  * emulates, which it has no functions of its own for.
  *
  * What isn't here: the ROMs and the cartridge, which snapshots.c checks are the
- * same; what the host connects (drives, printer, clock, terminal, its video chip);
+ * same; what the host connects (drives, printer, clock, terminal, a call, its video chip);
  * the picture, which the next frame draws; and the keys, controllers and spinners,
  * which are as they are now. The machine must have been built with the same cards
  * and memory. Sound goes on from its chips' registers, without the last 50 ms that
@@ -142,6 +142,20 @@ static void sound_state(struct snapshot_io *io, psg *p, uint64_t cycles)
 	p->sample_pos = p->emu_pos > p->rate / 20 ? p->emu_pos - p->rate / 20 : 0;
 	memset(p->speech, 0, sizeof p->speech);
 	p->speech_pos = cycles * SP0256_RATE / ADAM_CPU_CLOCK;
+}
+
+/* A call isn't gone back to: the far end has heard what was sent since. The line is
+   hung up, and the program finds that there is no carrier. */
+void core_modem_state(struct snapshot_io *io, adamcore *c)
+{
+	adamlink *u = &c->modem;
+	if (io->way == SNAPSHOT_LOAD)
+		adamlink_reset(u, c->cpu.cycles);
+	SNAP(io, u->expect); SNAP(io, u->mode); SNAP(io, u->command);
+	SNAP(io, u->rx); SNAP(io, u->rx_last);
+	SNAP(io, u->tx_end); SNAP(io, u->rx_next);
+	if (io->way == SNAPSHOT_LOAD && u->expect > ADAMLINK_COMMAND)
+		u->expect = ADAMLINK_MODE;
 }
 
 void core_state(struct snapshot_io *io, adamcore *c)

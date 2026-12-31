@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0 – 2026-12-31
+
+- Coleco's ADAMLink modem (Network, Modem): ADAMLink II and other programs for it
+  dial a number from your phone book, `phonebook.txt`, and are connected to a
+  bulletin board on the internet
+- Boards that draw with ANSI codes and a PC's characters: as plain text for the
+  ADAM's own screen (`/text` in the phone book), or as they are meant to look, in
+  one colour, on the 80-column unit (`/ansi`), whose terminal now does ANSI codes
+- A gamepad's stick, or its D-pad, can be the steering wheel, speed roller or
+  roller controller (Hand Controllers, Gamepad as a Spinner)
+- *Speech Volume*, in the Sound menu: how loud the speech cards are beside the rest
+- The log says which of the two printers a printout is from
+- Snapshots of 0.7.0 and 0.8.0 still open
+
 ## 0.8.0 – 2026-12-31
 
 - Snapshots: Ctrl+F12, or *Snapshots* in the menu, saves the machine as it is

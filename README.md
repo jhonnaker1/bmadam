@@ -46,12 +46,15 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
   gamepads or joysticks wired to the GPIO header as the hand controllers,
   with the keypad on the gamepad's buttons or the numeric keypad; or the
   keyboard as hand controller 1 (F11)
-- The Super Action Controller's third and fourth buttons, and a USB mouse as
-  the steering wheel, speed roller or roller controller of the games made
-  for one
+- The Super Action Controller's third and fourth buttons, and a USB mouse or
+  a gamepad's stick as the steering wheel, speed roller or roller controller of
+  the games made for one
 - The ADAM's add-ons: memory expanders up to 2 MB, Eve Electronics' clock
   and speech card, the ADAM Speech Synthesizer (for a ColecoVision too), and
   80 columns with Orphanware's unit or Eve's
+- Coleco's ADAMLink modem: ADAMLink II dials a number and is connected to a
+  bulletin board on the internet, shown as plain text or, in 80 columns, as it
+  was drawn
 - The F18A video chip in place of the TMS9928A, for the software that needs one
 - New blank disks and data packs, made from the menu or the web UI, and hard
   drives, from the menu

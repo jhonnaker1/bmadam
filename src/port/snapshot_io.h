@@ -23,6 +23,7 @@ struct snapshot_io {
 	int way;
 	uint8_t *data;          /* NULL for SNAPSHOT_SIZE */
 	uint32_t at;            /* the size so far; the caller has made sure of the room */
+	uint32_t version;       /* of the snapshot */
 };
 
 static inline void snapshot_bytes(struct snapshot_io *io, void *p, uint32_t n)

@@ -67,12 +67,12 @@ static void run(int n, const char *type)
 
 static uint8_t *save(uint32_t *size)
 {
-	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0};
+	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0, 2};
 	uint8_t *data;
 	adam_state(&io);
 	*size = io.at;
 	data = malloc(io.at);
-	io = (struct snapshot_io) {SNAPSHOT_SAVE, data, 0};
+	io = (struct snapshot_io) {SNAPSHOT_SAVE, data, 0, 2};
 	adam_state(&io);
 	if (io.at != *size) {
 		printf("saves %u bytes and not %u\n", io.at, *size);
@@ -86,7 +86,7 @@ static uint8_t *save(uint32_t *size)
    have to be the same. */
 static void without_waves(uint8_t *data)
 {
-	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0};
+	struct snapshot_io io = {SNAPSHOT_SIZE, NULL, 0, 2};
 	uint32_t from;
 	sn76489 sn;
 	ay8910 ay;
@@ -196,7 +196,7 @@ int main(int argc, char **argv)
 	adam_start(&s);
 	run(137, "\x1b" "x~");
 	adam_key('z');
-	io = (struct snapshot_io) {SNAPSHOT_LOAD, first, 0};
+	io = (struct snapshot_io) {SNAPSHOT_LOAD, first, 0, 2};
 	adam_state(&io);
 	again = save(&size2);
 	ok = size2 == size && compare("loaded", first, again, size);

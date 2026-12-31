@@ -21,7 +21,9 @@
 #include <time.h>
 
 #include "../host.h"
+#include "bbs_text.h"
 #include "bmadam.h"
+#include "modem.h"
 #include "osd.h"
 #include "adam_machine.h"
 #include "blank_media.h"
@@ -601,12 +603,13 @@ static int machine_menu(void)
 
 static void joysticks_menu(void)
 {
-	enum { J_ONE, J_TWO, J_SUPER1, J_SUPER2, J_MOUSE, J_SPEED, J_REVERSE };
+	enum { J_ONE, J_TWO, J_SUPER1, J_SUPER2, J_MOUSE, J_SPEED, J_PAD, J_PAD_SPEED, J_REVERSE };
 	static const char *const speeds[] = {"Slow", "Normal", "Fast", NULL};
 	int sel = 0;
 	for (;;) {
 		const char *names[JOY_SOURCES + 1], *uses[MOUSE_USES + 1];
 		int used = bmadam_mouse_use() != MOUSE_NONE;
+		int pads = bmadam_pad_spinner() != PADSPIN_NONE;
 		struct osd_item items[] = {
 			{"Hand Controller 1", bmadam_joystick_source_name(bmadam_joystick_source(0)),
 			 OSD_ITEM_SUBMENU, J_ONE},
@@ -614,14 +617,18 @@ static void joysticks_menu(void)
 			 OSD_ITEM_SUBMENU, J_TWO},
 			{"1 Is a Super Action Controller", NULL, check(bmadam_super_action(0)), J_SUPER1},
 			{"2 Is a Super Action Controller", NULL, check(bmadam_super_action(1)), J_SUPER2},
-			{"Mouse", bmadam_mouse_use_name(bmadam_mouse_use()), OSD_ITEM_SUBMENU, J_MOUSE},
+			{"Mouse as a Spinner", bmadam_mouse_use_name(bmadam_mouse_use()), OSD_ITEM_SUBMENU, J_MOUSE},
 			{"Mouse Speed", speeds[bmadam_mouse_speed()],
 			 used ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, J_SPEED},
-			{"Mouse Turns the Other Way", NULL,
-			 used ? check(bmadam_mouse_reverse()) : OSD_ITEM_LABEL, J_REVERSE},
+			{"Gamepad as a Spinner", bmadam_pad_spinner_name(bmadam_pad_spinner()),
+			 OSD_ITEM_SUBMENU, J_PAD},
+			{"Gamepad's Turning Speed", speeds[bmadam_pad_speed()],
+			 pads ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, J_PAD_SPEED},
+			{"Spinners Turn the Other Way", NULL,
+			 used || pads ? check(bmadam_mouse_reverse()) : OSD_ITEM_LABEL, J_REVERSE},
 			{"", NULL, OSD_ITEM_LABEL, -1},
-			{"The mouse can be the wheel or roller", NULL, OSD_ITEM_LABEL, -1},
-			{"of games made for one.", NULL, OSD_ITEM_LABEL, -1},
+			{"Spinners are for games with a wheel", NULL, OSD_ITEM_LABEL, -1},
+			{"or roller: a gamepad's stick turns it.", NULL, OSD_ITEM_LABEL, -1},
 			{"Gamepads: A and B are the buttons,", NULL, OSD_ITEM_LABEL, -1},
 			{"X and Start keypad 1, Y 2, L *, R #.", NULL, OSD_ITEM_LABEL, -1},
 			{"X and Y are a Super Action", NULL, OSD_ITEM_LABEL, -1},
@@ -643,6 +650,21 @@ static void joysticks_menu(void)
 		}
 		if (chosen == J_REVERSE) {
 			bmadam_set_mouse_reverse(!bmadam_mouse_reverse());
+			continue;
+		}
+		if (chosen == J_PAD || chosen == J_PAD_SPEED) {
+			for (i = 0; i < PADSPIN_USES; i++)
+				uses[i] = bmadam_pad_spinner_name(i);
+			uses[PADSPIN_USES] = NULL;
+			i = chosen == J_PAD
+			    ? osd_choose("Gamepad as a Spinner", uses, bmadam_pad_spinner())
+			    : osd_choose("Gamepad's Turning Speed", speeds, bmadam_pad_speed());
+			if (i >= 0 && chosen == J_PAD)
+				bmadam_set_pad_spinner(i);
+			else if (i >= 0)
+				bmadam_set_pad_speed(i);
+			if (osd_closing())
+				return;
 			continue;
 		}
 		if (chosen == J_MOUSE || chosen == J_SPEED) {
@@ -813,9 +835,12 @@ static void video_menu(void)
 
 static void sound_menu(void)
 {
-	enum { S_VOLUME, S_OUTPUT };
+	enum { S_VOLUME, S_SPEECH, S_OUTPUT };
 	static const char *const volumes[] = {
 		"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off", NULL
+	};
+	static const char *const speech[] = {
+		"200%", "175%", "150%", "125%", "100%", "75%", "50%", "25%", "Off", NULL
 	};
 	static const char *const outputs[] = {"auto", "hdmi", "analog"};
 	static const char *const output_names[] = {"Automatic", "HDMI", "Headphone jack", NULL};
@@ -824,9 +849,11 @@ static void sound_menu(void)
 		const char *out = host_option("audio_out", "auto");
 		int out_index = strcmp(out, "hdmi") == 0 ? 1
 		                : strcmp(out, "analog") == 0 || strcmp(out, "headphones") == 0 ? 2 : 0;
-		char volume[8];
+		char volume[8], speech_text[8];
+		int spoken = adam_settings_now()->speech_volume;
 		struct osd_item items[] = {
 			{"Volume", volume, OSD_ITEM_SUBMENU, S_VOLUME},
+			{"Speech Volume", speech_text, OSD_ITEM_SUBMENU, S_SPEECH},
 			{"Output (reboot)", output_names[out_index], OSD_ITEM_SUBMENU, S_OUTPUT},
 		};
 		int chosen, i;
@@ -834,11 +861,24 @@ static void sound_menu(void)
 			snprintf(volume, sizeof volume, "Off");
 		else
 			snprintf(volume, sizeof volume, "%d%%", bmadam_volume());
+		if (spoken == 0)
+			snprintf(speech_text, sizeof speech_text, "Off");
+		else
+			snprintf(speech_text, sizeof speech_text, "%d%%", spoken);
 		chosen = osd_menu("Sound", items, sizeof(items) / sizeof(items[0]), &sel);
 		if (chosen == S_VOLUME) {
 			i = osd_choose("Volume", volumes, (100 - bmadam_volume() + 5) / 10);
 			if (i >= 0)
 				bmadam_set_volume(100 - i * 10);
+			continue;
+		}
+		if (chosen == S_SPEECH) {
+			/* Beside the games' sound: Volume is for both. */
+			i = osd_choose("Speech Volume", speech, (SPEECH_VOLUME_MAX - spoken + 12) / 25);
+			if (i >= 0) {
+				save_setting_int("speech_volume", SPEECH_VOLUME_MAX - i * 25);
+				adam_set_speech_volume(SPEECH_VOLUME_MAX - i * 25);
+			}
 			continue;
 		}
 		if (chosen != S_OUTPUT)
@@ -1041,15 +1081,125 @@ static void sync_clock(void)
 	}
 }
 
+/* ---- The modem ---- */
+
+/* Asks for a number, an address and a name, and adds them to the phone book. */
+static void add_number(void)
+{
+	static const char *const kinds[] = {"As It Comes", "Plain Text (36 columns)",
+	                                    "ANSI (80-Column Unit)", NULL};
+	static const char *const suffixes[] = {"", "/text", "/ansi"};
+	char number[24] = "", address[128] = "", name[41] = "", path[256], line[256];
+	struct phone_entry entry, there;
+	FILE *f;
+	int ok, last = '\n', kind;
+	if (!osd_edit("Number to Dial (as 555-1234)", number, sizeof number, FALSE)
+	    || !osd_edit("Calls (host:port)", address, sizeof address, FALSE)
+	    || !osd_edit("Name", name, sizeof name, FALSE))
+		return;
+	kind = osd_choose("Its Screens", kinds, 0);
+	if (kind < 0)
+		return;
+	snprintf(line, sizeof line, "%s %s%s %s", number, address, suffixes[kind], name);
+	if (!phonebook_line(line, &entry)) {
+		osd_message("That isn't a number and an address.", TRUE);
+		return;
+	}
+	if (phonebook_find(entry.number, &there)) {
+		osd_message("That number is in the phone book.", TRUE);
+		return;
+	}
+	bmadam_card_path(path, sizeof path, "", PHONEBOOK_FILE);
+	/* It may end without a new line. */
+	f = fopen(path, "rb");
+	if (f != NULL) {
+		if (fseek(f, -1, SEEK_END) == 0)
+			last = fgetc(f);
+		fclose(f);
+	}
+	f = fopen(path, "ab");
+	ok = f != NULL && fprintf(f, "%s%s\n", last == '\n' ? "" : "\n", line) > 0;
+	if (f != NULL && fclose(f) != 0)
+		ok = FALSE;
+	if (!ok)
+		osd_message("Cannot write " PHONEBOOK_FILE, TRUE);
+}
+
+static void modem_menu(void)
+{
+	enum { P_ON, P_SPEED, P_HANG_UP, P_ADD, P_ENTRY };
+	enum { FIRST = 8, LAST = 6 };
+	static const char *const speeds[] = {"300", "1200", "2400", "4800", "9600", NULL};
+	static struct phone_entry book[PHONEBOOK_MAX];
+	static struct osd_item items[FIRST + PHONEBOOK_MAX + LAST];
+	int sel = 0;
+	for (;;) {
+		int on = adam_settings_now()->modem != NULL, bps = adam_settings_now()->modem_speed;
+		int entries = 0, n = 0, speed = 4, chosen, i;
+		char call[42], speed_text[16];
+		while (speed > 0 && atoi(speeds[speed]) > bps)
+			speed--;
+		while (entries < PHONEBOOK_MAX && phonebook_entry(entries, &book[entries]))
+			entries++;
+		modem_status(call, sizeof call);
+		snprintf(speed_text, sizeof speed_text, "%d bps", bps);
+		items[n++] = (struct osd_item) {"Modem at 5EH", NULL, check(on), P_ON};
+		items[n++] = (struct osd_item) {"Speed", speed_text,
+		                                on ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, P_SPEED};
+		items[n++] = (struct osd_item) {"Hang Up", call,
+		                                modem_in_use() ? 0 : OSD_ITEM_LABEL, P_HANG_UP};
+		items[n++] = (struct osd_item) {"Add a Number", NULL, OSD_ITEM_SUBMENU, P_ADD};
+		items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+		for (i = 0; i < entries; i++)
+			items[n++] = (struct osd_item) {book[i].name, book[i].shown, 0, P_ENTRY + i};
+		if (entries == 0)
+			items[n++] = (struct osd_item) {"(no numbers yet)", NULL, OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"Have a terminal program dial a number:", NULL,
+		                                OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"it is called over the network. The", NULL,
+		                                OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"numbers are in " PHONEBOOK_FILE ".", NULL,
+		                                OSD_ITEM_LABEL, -1};
+		chosen = osd_menu("Modem", items, n, &sel);
+		if (chosen < 0)
+			return;
+		if (chosen == P_ON) {
+			save_setting("modem", on ? "0" : "1");
+			adam_set_modem(on ? NULL : &bmadam_phone_line);
+		} else if (chosen == P_SPEED) {
+			i = osd_choose("Speed", speeds, speed);
+			if (i >= 0) {
+				save_setting("modem_speed", speeds[i]);
+				adam_set_modem_speed(atoi(speeds[i]));
+			}
+		} else if (chosen == P_HANG_UP) {
+			modem_drop();
+		} else if (chosen == P_ADD) {
+			add_number();
+		} else {
+			char text[200];
+			const struct phone_entry *e = &book[chosen - P_ENTRY];
+			snprintf(text, sizeof text, "%s calls %s, port %s%s%s.", e->shown, e->host, e->port,
+			         e->raw ? ", without telnet" : "",
+			         e->how == BBS_TEXT ? ", as plain text"
+			         : e->how == BBS_ANSI ? ", with ANSI" : "");
+			osd_message(text, TRUE);
+		}
+		if (osd_closing())
+			return;
+	}
+}
+
 static void network_menu(void)
 {
 	enum { N_DEVICE, N_SCAN, N_SSID, N_PASSWORD, N_COUNTRY, N_WEBUI, N_PIN, N_TIMEZONE,
-	       N_SYNC, N_FUJINET, N_FUJINET_PORT, N_REBOOT };
+	       N_SYNC, N_FUJINET, N_FUJINET_PORT, N_MODEM, N_REBOOT };
 	static const char *const devices[] = {"off", "ethernet", "wifi", NULL};
 	static const char *const device_names[] = {"Off", "Ethernet", "Wi-Fi", NULL};
 	int sel = 2;
 	for (;;) {
-		char status[64], tz[16], fn_port[8];
+		char status[64], tz[16], fn_port[8], call[42];
 		const char *net = host_option("network", "off");
 		const char *pin = host_option("webui_pin", "");
 		int device = strcmp(net, "ethernet") == 0 ? 1 : strcmp(net, "wifi") == 0 ? 2 : 0;
@@ -1059,6 +1209,10 @@ static void network_menu(void)
 		snprintf(fn_port, sizeof fn_port, "%d", host_option_int("fujinet_port", 9997));
 		read_wifi_config();
 		host_network_status(status, sizeof(status));
+		if (adam_settings_now()->modem != NULL)
+			modem_status(call, sizeof call);
+		else
+			snprintf(call, sizeof call, "%s", bmadam_colecovision() ? "None" : "Off");
 		if (minutes == 0)
 			strcpy(tz, "UTC");
 		else
@@ -1080,6 +1234,8 @@ static void network_menu(void)
 				                                   : "waiting") : NULL,
 				 check(fujinet), N_FUJINET},
 				{"FujiNet Port", fn_port, OSD_ITEM_SUBMENU, N_FUJINET_PORT},
+				{"Modem (ADAMLink)", call,
+				 bmadam_colecovision() ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, N_MODEM},
 				{"", NULL, OSD_ITEM_LABEL, -1},
 				{"Changes apply after a reboot.", NULL, OSD_ITEM_LABEL, -1},
 				{"Reboot Now", NULL, 0, N_REBOOT},
@@ -1166,6 +1322,11 @@ static void network_menu(void)
 			}
 			break;
 		}
+		case N_MODEM:
+			modem_menu();
+			if (osd_closing())
+				return;
+			break;
 		case N_REBOOT:
 			power(0);
 			return;

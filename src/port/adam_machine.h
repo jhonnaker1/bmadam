@@ -31,6 +31,15 @@ extern "C" {
 #define ADAM_PICTURE_W 256
 #define ADAM_PICTURE_H 212
 
+/* Whom Coleco's ADAMLink modem calls: adamcore's adamcore_modem_ops (modem.c). */
+struct adam_line {
+	void (*dial)(void *ud, const char *number);
+	void (*hang_up)(void *ud);
+	int (*carrier)(void *ud);
+	void (*send)(void *ud, uint8_t byte);
+	int (*receive)(void *ud);
+};
+
 struct adam_settings {
 	int colecovision;       /* a ColecoVision (no ADAM: the cartridge starts) */
 	int sgm;                /* the ColecoVision has a Super Game Module */
@@ -51,6 +60,9 @@ struct adam_settings {
 	const uint8_t *speech;  /* the 2K ROM of both cards' speech chip, or NULL */
 	int f18a;               /* an F18A in the TMS9928A's place */
 	int columns80;          /* the ADAM's 80-column unit: COLUMNS80_* */
+	int speech_volume;      /* both cards' speech, in per cent: 100 as it was made */
+	const struct adam_line *modem;  /* the ADAM has the modem, on this line; or NULL */
+	int modem_speed;        /* in bits a second: it was 300 */
 };
 
 /* Builds the machine (with the cartridge and the media there were) and
@@ -64,6 +76,11 @@ void adam_set_printer_card(void (*printer)(void *ud, const uint8_t *data, int n)
 void adam_set_clock(int on);
 /* The same for the ADAM Speech Synthesizer. */
 void adam_set_synthesizer(int on);
+void adam_set_speech_volume(int percent);
+/* Puts Coleco's modem in with its line, or takes it out (NULL), hanging up; and how fast
+   it is, which can change during a call. */
+void adam_set_modem(const struct adam_line *line);
+void adam_set_modem_speed(int bps);
 /* An 80-column unit: a terminal (h19.c) with a serial port at 54H
    (Orphanware's) or 4CH (Eve's VD-MB). Connects one, switched on, while the
    machine runs. */

@@ -145,9 +145,15 @@ static struct own {
 
 /* ---- The file ------------------------------------------------------------------ */
 
+/* Which of the two it is. */
+static const char *name_of(const struct page *p)
+{
+	return p->epson ? "Parallel printer" : "ADAM printer";
+}
+
 static void give_up(struct page *p, const char *path)
 {
-	printf("Printer: cannot write %s: %s\n", path, strerror(errno));
+	printf("%s: cannot write %s: %s\n", name_of(p), path, strerror(errno));
 	if (!p->failed)
 		osd_notify("The printout can't be saved");
 	p->failed = TRUE;
@@ -193,7 +199,7 @@ static int new_file(struct page *p)
 	}
 	fclose(f);
 	p->file_length = 0;
-	printf("Printer: printing to %s\n", p->file_path);
+	printf("%s: printing to %s\n", name_of(p), p->file_path);
 	snprintf(text, sizeof text, "Printing: %s", strrchr(p->file_path, '/') + 1);
 	osd_notify(text);
 	return TRUE;
@@ -885,7 +891,7 @@ static void finish(struct page *p)
 	finish_row(p);
 	save(p);
 	if (p->file_path[0] != '\0')
-		printf("Printer: finished %s\n", p->file_path);
+		printf("%s: finished %s\n", name_of(p), p->file_path);
 	p->file_path[0] = '\0';
 	p->file_length = 0;
 	p->lines_length = 0;

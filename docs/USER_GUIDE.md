@@ -113,8 +113,9 @@ TDOS, the CP/M for the ADAM, works in 80 columns: from a TDOS disk run `80OBS45`
 (Orphanware) or `80EVE45` (Eve) and answer its questions, each with Return. The
 disk it writes starts in 80 columns with that unit connected. It needs *yes* to
 the SmartKeys on line 25 to show them. Programs that ask for a terminal want
-Heath H19, H89 or Zenith Z19. The unit's ANSI mode and its own keyboard aren't
-there: the ADAM's keyboard is used.
+Heath H19, H89 or Zenith Z19. It does ANSI codes (`ESC [`) as well, in one colour,
+which bulletin boards use: see [The modem](#the-modem). The unit's own keyboard
+isn't there: the ADAM's is used.
 
 The computer reset and the game reset are in the main menu too.
 
@@ -295,7 +296,8 @@ where they are:
 - A hard drive is too big to check, so with one it always asks
 
 What FujiNet is doing isn't in it either: a program that is using it when the
-snapshot is made may have to ask again. A later version of BMAdam may refuse
+snapshot is made may have to ask again. A call with the modem has ended: the
+program finds that there is no carrier. A later version of BMAdam may refuse
 snapshots made with this one, so save your work on a disk as well.
 
 ## The menu
@@ -312,11 +314,11 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Game Reset    | The cartridge starts |
 | Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the speech synthesizer, the video chip, the 80-column unit, the keyboard as hand controller 1, the printer and the parallel printer card |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
-| Hand Controllers | What hand controllers 1 and 2 are, and the mouse as a spinner |
+| Hand Controllers | What hand controllers 1 and 2 are, and the mouse or a gamepad as a spinner |
 | Snapshots     | Save the machine as it is, go back to one, delete one (see [Snapshots](#snapshots)) |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
-| Sound         | Volume, HDMI or the headphone jack |
-| Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet |
+| Sound         | Volume, how loud speech is beside the rest, HDMI or the headphone jack |
+| Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet, the modem |
 | About         | Versions, the machine, the display, how fast the emulation runs |
 
 The menu's last line shows how fast the emulation runs, as a percentage of
@@ -418,12 +420,12 @@ own setting.
 The first two are an ordinary hand controller's left and right buttons. The
 speed roller is a USB mouse (below).
 
-### The mouse as a spinner
+### The mouse or a gamepad as a spinner
 
 Some ColecoVision games are steered with a wheel or roller, not a stick:
 the driving controller's steering wheel, the Super Action Controller's
 speed roller, and the roller controller, a trackball. A USB mouse can be
-any of them. *Hand Controllers*, *Mouse* sets which:
+any of them. *Hand Controllers*, *Mouse as a Spinner* sets which:
 
 - **Steering Wheel**: the driving controller, for *Turbo*. Moving the mouse
   left and right steers, and its left button (or hand controller 1's) is the
@@ -439,9 +441,17 @@ any of them. *Hand Controllers*, *Mouse* sets which:
 
 The mouse's left and right buttons are that hand controller's left and
 right buttons (hand controller 1's with the wheel or roller controller). *Mouse
-Speed* sets how far it turns, and *Mouse Turns the Other Way* is for a game
+Speed* sets how far it turns, and *Spinners Turn the Other Way* is for a game
 that goes the wrong way. The hand controller still works as well, for its
-stick and keypad. Each profile has its own mouse settings.
+stick and keypad. Each profile has its own settings for them.
+
+Without a mouse, a gamepad can be the spinner: *Gamepad as a Spinner* has
+**Steering Wheel** and **Roller Controller**, as above, on hand controller 1's
+gamepad, and **Spinner**, with which the gamepads of hand controllers 1 and 2
+each turn their own. The left stick turns it, faster the further it is pushed,
+and the D-pad stays the hand controller's; on a gamepad without a stick the
+D-pad turns it. *Gamepad's Turning Speed* sets how fast. In *Turbo* the stick
+steers, A is the pedal, and up and down on the D-pad change gear.
 
 **Joysticks on the GPIO header**: set `gpio_joysticks=1` in `cmdline.txt`,
 then reboot. The wiring is BMC64's "GPIO Config 1". The pins are active low
@@ -553,9 +563,73 @@ TNFS servers on the internet), its network devices and the rest.
    starts again and boots FujiNet's CONFIG, where its hosts and disks are
    chosen, and a disk mounted is started with *Quick Boot* (Smart Key VI).
 
+To choose other disks later, restart FujiNet-PC (*Restart* on its web page, then
+*Confirm*), and once it has connected do a computer reset: CONFIG starts again. A
+computer reset alone starts the same disk. FujiNet has disk drives only, so a data
+pack that reads the ADAM's data drive, as *Buck Rogers* does, shows a black
+screen: use BMAdam's own data drives for those.
+
 The drives BMAdam has a disk or data pack in stay BMAdam's; an empty one
 is left to FujiNet, for its disks there. On a ColecoVision there is no
 FujiNet (it has no AdamNet).
+
+## The modem
+
+Coleco's ADAMLink modem is in the ADAM, and calls over the network: programs
+for it dial a number, as they did, and BMAdam connects to the bulletin board on
+the internet that your phone book has under it. ADAMLink II works this way;
+MADAM7, Kermit-80 and *Modem Chess* are for the same modem.
+
+1. Turn networking on (*Network*, see below) and reboot.
+2. *Network*, *Modem (ADAMLink)*, *Add a Number*: a number of your choice
+   (`555-1234`), the board's address and port (`bbs.example.com:23`), and a name.
+   *Its Screens* is explained below.
+3. In ADAMLink II, *Enter Number* (F1), type the number, and *Dial* (F6). It
+   dials in pulses, as on a rotary telephone, so this takes some seconds, and
+   BMAdam waits 2.5 more for another digit. It says when it calls, when it has
+   connected, and when the other end hangs up.
+4. During a call ADAMLink II hides its Smart Keys: WILD CARD (F7) brings them
+   back, and *Hangup* is then F2.
+
+The phone book is `phonebook.txt` in the card's top folder, with a line for each
+number, so it can be edited on a computer or in the web UI too:
+
+```
+# number  address:port          name
+555-1234  bbs.example.com:23    The Example BBS
+555-2000  192.168.1.20:6400/raw A computer here
+```
+
+The port is 23 without one. Boards speak telnet, which BMAdam takes care of;
+`/raw` after the port leaves every byte as it is, for a computer that doesn't.
+
+Many boards draw their screens for a PC, with ANSI codes for the colours and the
+cursor, and a PC's characters for pictures and frames. ADAM programs show those
+as nonsense. *Its Screens* when adding a number, or a word after the port in
+`phonebook.txt`, says what to do:
+
+| In the phone book | Its Screens | For |
+|---|---|---|
+| `bbs.example.com:23` | As It Comes | Boards that send only text |
+| `bbs.example.com:23/text` | Plain Text | The ADAM's own screen, as in ADAMLink II: the codes and drawings are taken out, and a screen arrives much sooner |
+| `bbs.example.com:23/ansi` | ANSI | The 80-Column Unit: the board's own layout, with its frames and pictures, in one colour |
+
+Both change every byte that comes, so use a number without them (or with `/raw`)
+to download files. They can be combined, as in `:6400/raw/text`.
+
+For `/ansi`, start TDOS in 80 columns (see
+[ADAM or ColecoVision](#adam-or-colecovision)) and use a program that passes
+the codes on, such as Kermit-80 4.03 for the ADAMLink modem: `SET PARITY NONE`,
+`CONNECT`, Ctrl+] and then D, and the number. (Its help calls that key `^[`.) MADAM7
+leaves the codes out, so use `/text` with it.
+
+An IP address can be dialled without the phone book, as twelve digits
+(`192168001020`), and the port as five more (`06400`).
+
+*Speed* is 300 bits a second, as the modem had, or up to 9600: programs work with
+that as well, only faster. *Hang Up* ends a call. The modem only calls; it
+can't be called. A program that uses the ADAM's own 32 or 36 columns shows a
+board made for 80 as well as it can. A ColecoVision has no modem.
 
 ## Networking and the web UI
 
@@ -649,6 +723,8 @@ edited from the web UI.
 | `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
 | `synthesizer`       | `0`, `1`                     | `1`      | The ADAM Speech Synthesizer (Machine) |
 | `video_chip`        | `tms9928a`, `f18a`           | `tms9928a` | The video chip (Machine) |
+| `modem`             | `0`, `1`                     | `1`      | The ADAM's ADAMLink modem (Network, Modem) |
+| `modem_speed`       | 300 to 9600                  | `300`    | Its speed, in bits a second (Network, Modem, Speed) |
 | `columns80`         | `none`, `orphanware`, `eve`  | `none`   | The ADAM's 80-column unit (Machine) |
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
@@ -659,9 +735,11 @@ edited from the web UI.
 | `fujinet_port`      | 1 to 65535                   | `9997`   | The port FujiNet-PC connects to (Network, FujiNet Port) |
 | `joy1`, `joy2`      | `pad1`, `pad2`, `gpio1`, `gpio2`, `none` | `pad1`, `pad2` | What hand controllers 1 and 2 are (Hand Controllers) |
 | `super_action1`, `super_action2` | `0`, `1`        | `0`      | Hand controller 1 or 2 is a Super Action Controller (Hand Controllers) |
-| `mouse`             | `none`, `wheel`, `spinner1`, `spinner2`, `roller` | `none` | The USB mouse as a spinner (Hand Controllers, Mouse) |
+| `mouse`             | `none`, `wheel`, `spinner1`, `spinner2`, `roller` | `none` | The USB mouse as a spinner (Hand Controllers, Mouse as a Spinner) |
 | `mouse_speed`       | `slow`, `normal`, `fast`     | `normal` | How fast it turns (Mouse Speed) |
-| `mouse_reverse`     | `0`, `1`                     | `0`      | It turns the other way (Mouse Turns the Other Way) |
+| `mouse_reverse`     | `0`, `1`                     | `0`      | Mouse and gamepad turn the other way (Spinners Turn the Other Way) |
+| `pad_spinner`       | `none`, `wheel`, `spinner`, `roller` | `none` | A gamepad as a spinner (Hand Controllers, Gamepad as a Spinner) |
+| `pad_speed`         | `slow`, `normal`, `fast`     | `normal` | How fast it turns (Gamepad's Turning Speed) |
 | `printer`           | `0`, `1`                     | `1`      | What is printed is saved in `printouts` (Machine, Printer) |
 | `printer_card`      | `0`, `1`                     | `1`      | The parallel printer card, saved in `printouts` too, pictures as PNG files (Machine) |
 | `aspect`            | number                       | `1.0`    | Multiplies the width of the picture |
@@ -676,6 +754,7 @@ edited from the web UI.
 | `vsync`             | `auto`, `on`, `off`          | `auto`   | Each frame on its own display refresh (`auto`: when the display runs within 2% of 59.92 Hz) |
 | `palette`           | `0` to `3`                   | `0`      | The colours (Video, Colours): the data sheet's, black and white, strong, green monitor |
 | `volume`            | 0 to 100                     | `100`    | Sound volume |
+| `speech_volume`     | 0 to 200                     | `100`    | How loud speech is beside the other sound, in per cent (Sound, Speech Volume) |
 | `sound`             | `0`, `1`                     | `1`      | Sound |
 | `audio_out`         | `auto`, `hdmi`, `headphones` | `auto`   | Where the sound goes (`auto`: HDMI, or the headphone jack if the display takes no sound) |
 | `audio_buffer_ms`   | 20 to 500                    | `60`     | Sound buffer; raise it if the sound breaks up (at least 40 on the Pi 5 and 32 on the Pi 4: a shorter one is raised to that, as their HDMI sound takes whole blocks) |

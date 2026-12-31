@@ -106,6 +106,8 @@ int bmadam_columns80(void);
 /* The video chip is an F18A (video_chip=), not the TMS9928A. */
 int bmadam_f18a(void);
 const char *bmadam_columns80_value(int unit);
+/* The loudest speech_volume= can be, in per cent. */
+#define SPEECH_VOLUME_MAX 200
 
 /* usbsticks.c: the USB sticks as the folders USB:, USB2: and USB3: in the
    card's top folder. bmadam_usb_path() writes the stick's own path for
@@ -246,6 +248,15 @@ void bmadam_set_mouse_reverse(int on);
 #define MOUSE_SPEEDS 3
 int bmadam_mouse_speed(void);
 void bmadam_set_mouse_speed(int speed);
+/* The gamepads as spinners: how far the stick is to the side is how fast the spinner
+   turns; or the D-pad, on a pad without a stick. PADSPIN_OWN: each its own hand
+   controller's; the others are as the mouse's. */
+enum { PADSPIN_NONE, PADSPIN_WHEEL, PADSPIN_OWN, PADSPIN_ROLLER, PADSPIN_USES };
+int bmadam_pad_spinner(void);
+void bmadam_set_pad_spinner(int use);
+const char *bmadam_pad_spinner_name(int use);
+int bmadam_pad_speed(void);      /* as the mouse's */
+void bmadam_set_pad_speed(int speed);
 /* The machine starts again: whether what runs reads the keyboard isn't known. */
 void bmadam_new_program(void);
 /* Logs it when keys bounced since the last time. */
@@ -254,7 +265,8 @@ void bmadam_log_keys(void);
 int bmadam_key_repeats(void);
 /* Forgets how far the mouse has moved (while the menu was open). */
 void bmadam_drop_mouse(void);
-/* Reads joy1=, joy2=, super_action1=, super_action2=, keyboard_controller= and the mouse's settings again. */
+/* Reads joy1=, joy2=, super_action1=, super_action2=, keyboard_controller=, the mouse's and the
+   gamepads' settings again. */
 void bmadam_reload_joysticks(void);
 
 /* ---- statusbar.c --------------------------------------------------------- */
