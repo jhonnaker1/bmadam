@@ -85,6 +85,7 @@ REQUIRED_FILES=(
     "licenses/GPL-2.0.txt"
     "licenses/Linux-V3D.txt"
     "licenses/Mesa-MIT.txt"
+    "licenses/pico9918-core.txt"
     "licenses/newlib.txt"
     "licenses/libgloss.txt"
     "licenses/GCC-Runtime.txt"

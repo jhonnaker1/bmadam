@@ -19,6 +19,7 @@ of seconds and can be switched off at any time.
 | `harddisks/`     | Hard drives (`.hdd`; made with the first one)               |
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `screencaptures/` | Screen captures (made with the first one)                  |
+| `snapshots/`     | Snapshots (`.snap`; made with the first one)                |
 | `profiles/`      | Profiles (made with the first one)                          |
 | `bmadam-manifest.txt` | What each release's files are, for the updater (see [UPDATER.md](UPDATER.md)) |
 | `backup/`        | What the updater replaced                                   |
@@ -90,6 +91,15 @@ know it. Both can be in at once. Without the ROM they run, but say nothing.
 ADAMtalk, for either card, shows a black screen if its disk is in when the ADAM
 is switched on. Start it from SmartWriter: put the disk in then, and choose
 *Computer Reset*.
+
+*Video Chip* puts an F18A in the place of the ADAM's or the ColecoVision's
+TMS9928A, as its owners did. It has 80 columns, up to 30 lines, 64 colours of
+4096, scrolling, more sprites on a line and a processor of its own, for programs
+that know it: CP/M 3.0a for the F18A, *CGAnabalt* and *Domino Man*, which won't
+start without one. Everything else looks as it did, in the F18A's slightly
+different colours. Choosing the other chip switches the machine off and on. *Black and
+White* and *Green Monitor* (Video, Colours) work with it; *Strong Colours* does
+nothing. The logo a real one shows for its first seconds isn't there.
 
 *80-Column Unit* connects one of the 80-column displays made for the ADAM, for
 software written for them: Orphanware's or Eve Electronics' VD-MB. They
@@ -252,6 +262,42 @@ cartridge and media. On the card a profile is a folder in `profiles`, with
 its settings in a `bmadam.cfg` of its own, and `profiles/active.txt` says
 which one starts. If that one can't be read, Main starts and says so.
 
+## Snapshots
+
+A snapshot is the whole machine as it is at that moment: in the middle of a game,
+or with a program loaded and a text half written. **Ctrl+F12** saves one, and a
+message shows its name. *Snapshots* in the menu has:
+
+- **Save One Now**: the same as Ctrl+F12
+- **Restore the Latest**: goes on from the newest one
+- **Restore...**: from any of them
+- **Delete...**
+
+They are files in the card's `snapshots` folder, numbered and named like screen
+captures, as in `000001-buck-rogers.snap`, and a new one never replaces another.
+There is no key to restore one, so that a game can't be lost to a slip.
+
+Restoring brings back the settings of the machine (ADAM or ColecoVision, the
+memory, the cards and so on), its cartridge, its disks and data packs and its hard
+drives. They become the running profile's settings, as if chosen in the menu.
+What is in the machine's memory at that time is lost.
+
+The ROMs, the cartridge, the disks and the data packs aren't in the snapshot, only
+where they are:
+
+- With another cartridge file or other ROMs there it can't be restored, nor when
+  a disk or data pack is missing. BMAdam says which, and nothing changes
+- **What was saved on a disk isn't undone.** If a disk or data pack has changed
+  since the snapshot, BMAdam asks before it goes on: the program still knows the
+  disk as it was, and what it saves next can overwrite what was added since.
+  Start the ADAM from the disk instead, or keep a copy of the disk image with
+  the snapshot
+- A hard drive is too big to check, so with one it always asks
+
+What FujiNet is doing isn't in it either: a program that is using it when the
+snapshot is made may have to ask again. A later version of BMAdam may refuse
+snapshots made with this one, so save your work on a disk as well.
+
 ## The menu
 
 **F12** (or a gamepad's Home, or Select and Start together) opens the menu,
@@ -264,9 +310,10 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Disks and Data Packs | Disk drives 1 to 4 and data drives 1 and 2: insert, eject, start the ADAM from one |
 | Computer Reset | The ADAM starts from its drives, or SmartWriter (a ColecoVision: Reset, switching it off and on) |
 | Game Reset    | The cartridge starts |
-| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the speech synthesizer, the 80-column unit, the keyboard as hand controller 1, the printer |
+| Machine       | The reset switches, switching off and on, ADAM or ColecoVision, the Super Game Module, the memory expander, the clock card, the speech synthesizer, the video chip, the 80-column unit, the keyboard as hand controller 1, the printer and the parallel printer card |
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are, and the mouse as a spinner |
+| Snapshots     | Save the machine as it is, go back to one, delete one (see [Snapshots](#snapshots)) |
 | Video         | Screen size, CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, HDMI or the headphone jack |
 | Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet |
@@ -303,6 +350,8 @@ table in Coleco's ADAM Technical Reference Manual):
 | F11                  | Not the ADAM's: switches the keyboard to hand controller 1 and back |
 | Shift+F11            | Not the ADAM's: the 80-column unit's screen, or the ADAM's (see [ADAM or ColecoVision](#adam-or-colecovision)) |
 | F12                  | BMAdam's menu                            |
+| Shift+F12            | Saves a screen capture (below)           |
+| Ctrl+F12             | Saves a snapshot (see [Snapshots](#snapshots)) |
 
 Keys repeat while held, the ones the ADAM's do.
 
@@ -448,6 +497,34 @@ own.
 *Machine*, *Printer* switches it off. With FujiNet on, the printer is
 FujiNet's.
 
+### The parallel printer card
+
+Many ADAMs had a card for an ordinary printer, such as an Epson: Orphanware's,
+Micro Innovations' or the one on Eve's SP-1. BMAdam has one too, with a printer
+that is always ready. What is printed there is saved in `printouts` as well, in
+files of its own. Programs have their own ways to use it:
+
+- **TDOS**: Ctrl+P switches printing on and off, when TDOS was installed for a
+  parallel printer (`PAR:`)
+- **SmartBASIC 1.2**: `PR#2`, and `PR#0` to stop
+- **SmartWriter** and others that know only the ADAM's printer: start Orphanware's
+  Fastpatch disk first, then go on from its menu
+- Programs that ask for the kind of printer: an Epson, 9 or 24 pins
+
+The text file has only the words, 80 characters to a line, or up to 137 in small
+letters.
+
+A page with a **picture**, such as a drawing from PowerPAINT (its PRINT key is
+**Page Down**), Simple Painter or SmartPrint Plus, is also saved as a PNG file: the whole page as an Epson would print it,
+with its words, bold, wide, italic or small as they were. It is there a few seconds
+after the printer stops, and BMAdam says its name. A picture that goes on over several
+pages makes a file for each. The files are black and white, 360 dots to the inch, and
+print at their own size on a printer of today. A page with
+characters that a program drew itself and sent to the printer is saved this way too.
+Some programs take minutes for a picture, as on the ADAM.
+
+*Machine*, *Parallel Printer Card* switches it off. It works with FujiNet on too.
+
 ## FujiNet
 
 [FujiNet](https://fujinet.online/) gives the ADAM disks, network
@@ -571,6 +648,7 @@ edited from the web UI.
 | `memory_expander`   | `64`, `256`, `512`, `1024`, `2048` | `64` | The ADAM's memory expander, in K (Machine) |
 | `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
 | `synthesizer`       | `0`, `1`                     | `1`      | The ADAM Speech Synthesizer (Machine) |
+| `video_chip`        | `tms9928a`, `f18a`           | `tms9928a` | The video chip (Machine) |
 | `columns80`         | `none`, `orphanware`, `eve`  | `none`   | The ADAM's 80-column unit (Machine) |
 | `cartridge`         | path                         | none     | The cartridge in the slot |
 | `disk1` to `disk4`  | path                         | none     | The disks in disk drives 1 to 4 |
@@ -585,6 +663,7 @@ edited from the web UI.
 | `mouse_speed`       | `slow`, `normal`, `fast`     | `normal` | How fast it turns (Mouse Speed) |
 | `mouse_reverse`     | `0`, `1`                     | `0`      | It turns the other way (Mouse Turns the Other Way) |
 | `printer`           | `0`, `1`                     | `1`      | What is printed is saved in `printouts` (Machine, Printer) |
+| `printer_card`      | `0`, `1`                     | `1`      | The parallel printer card, saved in `printouts` too, pictures as PNG files (Machine) |
 | `aspect`            | number                       | `1.0`    | Multiplies the width of the picture |
 | `disk_activity`     | `0`, `1`                     | `1`      | The disk light (Video, Show Disk Activity) |
 | `scale`             | 0.1 to 1.0                   | `1.0`    | Height of the picture as a fraction of the screen (Video, Screen Size; less for a TV that cuts off the edges) |

@@ -32,8 +32,8 @@
 
 /* ---- PNG ---------------------------------------------------------------------- */
 
-/* A line: its filter byte (0: none), then two pixels to a byte. */
-#define LINE_BYTES_MAX (1 + BMADAM_CAPTURE_W / 2)
+/* A line: its filter byte (0: none), then two pixels to a byte, or one. */
+#define LINE_BYTES_MAX (1 + BMADAM_CAPTURE_W)
 #define RAW_BYTES_MAX (LINE_BYTES_MAX * BMADAM_FB_H)
 /* Deflate's stored blocks hold up to 65535 bytes, after 5 of their own. */
 #define BLOCK_BYTES 65535
@@ -76,12 +76,12 @@ static int write_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t 
 	       && fwrite(tail, 1, 4, f) == 4;
 }
 
-/* The picture's lines, two pixels to a byte, as an uncompressed zlib stream.
+/* The picture's lines, as bmadam_screen_line() gives them, as an uncompressed zlib stream.
    Returns its size, or 0 if there is no picture. */
 static uint32_t pack_picture(uint8_t *out, int w, int h)
 {
 	uint8_t line[LINE_BYTES_MAX];
-	int y, i, line_bytes = 1 + w / 2;
+	int y, i, line_bytes = 1 + (bmadam_screen_colours() == 256 ? w : w / 2);
 	uint32_t a = 1, b = 0, left = (uint32_t) (line_bytes * h), block = 0;
 	uint8_t *p = out;
 
@@ -115,24 +115,24 @@ static int write_png(FILE *f)
 {
 	static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 	static uint8_t packed[2 + BLOCKS_MAX * 5 + RAW_BYTES_MAX + 4];
-	uint8_t header[13], palette[16][3];
+	uint8_t header[13], palette[256][3];
 	uint32_t size;
 	double aspect;
-	int w, h;
+	int w, h, colours;
 
 	bmadam_screen_view(&w, &h, &aspect);
 	size = pack_picture(packed, w, h);
 	if (size == 0)
 		return FALSE;
-	bmadam_screen_palette(palette);
+	colours = bmadam_screen_palette(palette);
 	put32(header, (uint32_t) w);
 	put32(header + 4, (uint32_t) h);
-	header[8] = 4;          /* bits */
+	header[8] = colours == 256 ? 8 : 4;     /* bits */
 	header[9] = 3;          /* with a palette */
 	header[10] = header[11] = header[12] = 0;
 	return fwrite(signature, 1, 8, f) == 8
 	       && write_chunk(f, "IHDR", header, sizeof header)
-	       && write_chunk(f, "PLTE", palette[0], sizeof palette)
+	       && write_chunk(f, "PLTE", palette[0], (uint32_t) colours * 3)
 	       && write_chunk(f, "IDAT", packed, size)
 	       && write_chunk(f, "IEND", NULL, 0);
 }
@@ -225,7 +225,7 @@ static int save_capture(char name[BMADAM_CAPTURE_FILENAME_MAX])
 {
 	char folder[256], path[256 + BMADAM_CAPTURE_FILENAME_MAX];
 	char label[BMADAM_CAPTURE_LABEL_MAX];
-	uint8_t line[BMADAM_CAPTURE_W / 2];
+	uint8_t line[BMADAM_CAPTURE_W];
 	unsigned number;
 	int written, closed;
 	FILE *f;

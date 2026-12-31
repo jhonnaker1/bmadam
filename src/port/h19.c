@@ -75,6 +75,38 @@ void h19_power(int eve)
 	reset();
 }
 
+static int clamp(int v, int n)
+{
+	return v < 0 ? 0 : v < n ? v : n - 1;
+}
+
+/* For a snapshot. What was drawn is no part of it: draw it all after loading. */
+void h19_state(struct snapshot_io *io)
+{
+	int r;
+	for (r = 0; r < H19_ROWS; r++)
+		SNAP_NUMBERS(io, cells[r]);
+	SNAP(io, row); SNAP(io, col); SNAP(io, saved_row); SNAP(io, saved_col);
+	SNAP(io, line25); SNAP(io, reverse); SNAP(io, graphics); SNAP(io, insert);
+	SNAP(io, wrap); SNAP(io, auto_lf); SNAP(io, auto_cr);
+	SNAP(io, cursor_on); SNAP(io, cursor_block); SNAP(io, cursor_blinks);
+	SNAP(io, past_end); SNAP(io, is_eve); SNAP(io, state); SNAP(io, first); SNAP(io, events);
+	SNAP_BYTES(io, answers); SNAP(io, answers_in); SNAP(io, answers_out);
+	if (io->way != SNAPSHOT_LOAD)
+		return;
+	/* Whatever the file says, inside the font and the screen. */
+	for (r = 0; r < H19_ROWS * H19_COLS; r++) {
+		uint16_t *cell = &cells[r / H19_COLS][r % H19_COLS];
+		*cell &= REVERSE | 0xff;
+		if ((*cell & 0xff) >= sizeof font_h19 / sizeof font_h19[0])
+			*cell = BLANK;
+	}
+	row = clamp(row, H19_ROWS);
+	saved_row = clamp(saved_row, H19_ROWS);
+	col = clamp(col, H19_COLS);
+	saved_col = clamp(saved_col, H19_COLS);
+}
+
 /* Moves lines FROM to 24 down one, or up one, over line FROM. */
 static void lines_down(int from)
 {

@@ -8,6 +8,7 @@
 ROOT := ../..
 ADAMCORE_ROOT := $(ROOT)
 include $(ROOT)/src/port/adamcore.mk
+include $(ROOT)/src/port/pico9918.mk
 
 CC ?= cc
 OUT := build
@@ -23,14 +24,16 @@ include $(ROOT)/src/port/zlib.mk
 UPDATE_SRCS := update_boot.c update_view.c update_host.c update_apply.c update_plan.c \
                update_manifest.c update_zip.c update_hash.c
 
-OBJS := $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) \
+PICO9918_OBJS := $(addprefix $(OUT)/pico9918/,$(PICO9918_SRCS:.c=.o))
+
+OBJS := $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(PICO9918_OBJS) \
         $(addprefix $(OUT)/port/,$(PORT_SRCS:.c=.o)) \
         $(addprefix $(OUT)/zlib/,$(ZLIB_SRCS:.c=.o)) \
         $(addprefix $(OUT)/update/,$(UPDATE_SRCS:.c=.o) sd_fs_posix.o sd_fs_file.o) \
         $(OUT)/host_sim.o $(OUT)/live.o
 
 all: $(OUT)/bmadam_sim $(OUT)/drives_test $(OUT)/keymap_test $(OUT)/printer_test \
-     $(OUT)/h19_test
+     $(OUT)/h19_test $(OUT)/snapshot_test
 
 $(OUT)/keymap_test: keymap_test.c $(ROOT)/src/port/keymap.c $(PORT_HEADERS)
 	@mkdir -p $(OUT)
@@ -40,15 +43,27 @@ $(OUT)/h19_test: h19_test.c $(ROOT)/src/port/h19.c $(PORT_HEADERS)
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -Wall -o $@ $<
 
-$(OUT)/printer_test: printer_test.c $(ROOT)/src/port/printer.c $(PORT_HEADERS)
+$(OUT)/printer_test: printer_test.c $(ROOT)/src/port/printer.c $(ROOT)/src/port/paper.c $(PORT_HEADERS) \
+                     $(addprefix $(OUT)/zlib/,$(ZLIB_SRCS:.c=.o))
 	@mkdir -p $(OUT)
-	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -Wall -o $@ $<
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -I $(ZLIB) -Wall \
+	      -o $@ $< $(ROOT)/src/port/paper.c $(addprefix $(OUT)/zlib/,$(ZLIB_SRCS:.c=.o))
 
 $(OUT)/drives_test: drives_test.c $(ROOT)/src/port/machine.c $(ROOT)/src/port/h19.c $(PORT_HEADERS) \
-                    $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o))
-	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port \
+                    $(OUT)/port/f18a.o $(PICO9918_OBJS) $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(OUT)/port/core_state.o $(OUT)/zlib/crc32.o
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -I $(ZLIB) \
 	      -I $(ADAMCORE)/include -I $(ADAMCORE)/src -Wall -Wno-unused-function -o $@ $< $(ROOT)/src/port/h19.c \
-	      $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) -lm
+	      $(OUT)/port/f18a.o $(PICO9918_OBJS) \
+	      $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(OUT)/port/core_state.o \
+	      $(OUT)/zlib/crc32.o -lm
+
+$(OUT)/snapshot_test: snapshot_test.c $(ROOT)/src/port/machine.c $(ROOT)/src/port/core_state.c \
+                      $(ROOT)/src/port/h19.c $(PORT_HEADERS) $(OUT)/port/f18a.o $(PICO9918_OBJS) \
+                      $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(OUT)/zlib/crc32.o
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -I $(ZLIB) \
+	      -I $(ADAMCORE)/include -I $(ADAMCORE)/src -Wall -Wno-unused-function -o $@ $< $(ROOT)/src/port/h19.c \
+	      $(OUT)/port/f18a.o $(PICO9918_OBJS) \
+	      $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(OUT)/zlib/crc32.o -lm
 
 $(OUT)/bmadam_sim: $(OBJS)
 	$(CC) -o $@ $(OBJS) -lm -lpthread
@@ -57,6 +72,15 @@ $(OUT)/adamcore/%.o: $(ADAMCORE)/src/%.c $(wildcard $(ADAMCORE)/src/*.h) \
                      $(wildcard $(ADAMCORE)/include/*.h)
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) $(ADAMCORE_CFLAGS) -c -o $@ $<
+
+PICO9918_HEADERS := $(wildcard $(PICO9918)/*.h $(PICO9918)/*/*.h $(ROOT)/src/port/pico9918/*.h)
+$(OUT)/pico9918/%.o: $(PICO9918)/%.c $(PICO9918_HEADERS)
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) $(PICO9918_CFLAGS) -c -o $@ $<
+
+$(OUT)/port/machine.o $(OUT)/port/snapshots.o: CFLAGS += -I $(ZLIB)
+
+$(OUT)/port/f18a.o: CFLAGS += $(PICO9918_DEFINES) $(PICO9918_INCLUDES)
 
 $(OUT)/port/%.o: $(ROOT)/src/port/%.c $(PORT_HEADERS) $(wildcard $(ADAMCORE)/include/*.h)
 	@mkdir -p $(dir $@)

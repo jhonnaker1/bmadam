@@ -28,6 +28,7 @@
 #include "hard_drive_boot.h"
 #include "printer.h"
 #include "profiles.h"
+#include "snapshots.h"
 
 #ifndef BMADAM_VERSION
 #define BMADAM_VERSION "dev"
@@ -470,9 +471,10 @@ static int disks_menu(void)
 /* Returns TRUE if the machine was reset or started again. */
 static int machine_menu(void)
 {
-	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_MEMORY, M_KEYS, M_PRINTER, M_PAPER,
-	       M_CLOCK, M_SYNTH, M_COLUMNS };
+	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_MEMORY, M_KEYS, M_PRINTER, M_CARD, M_PAPER,
+	       M_CLOCK, M_SYNTH, M_VIDEO, M_COLUMNS };
 	static const char *const units[] = {"None", "Orphanware", "Eve VD-MB", NULL};
+	static const char *const chips[] = {"TMS9928A", "F18A", NULL};
 	static const char *const kinds[] = {"Coleco ADAM", "ColecoVision", NULL};
 	static const char *const memories[] = {"64K", "256K", "512K", "1MB", "2MB", NULL};
 	static const char *const memory_values[] = {"64", "256", "512", "1024", "2048"};
@@ -480,7 +482,7 @@ static int machine_menu(void)
 	for (;;) {
 		int cv = bmadam_colecovision(), printer = setting_on("printer", TRUE);
 		int fujinet = setting_on("fujinet", FALSE), clock = setting_on("clock", TRUE);
-		int synth = setting_on("synthesizer", TRUE);
+		int synth = setting_on("synthesizer", TRUE), parallel = setting_on("printer_card", TRUE);
 		int memory = 4;
 		while (memory > 0 && atoi(memory_values[memory]) != bmadam_memory_expander())
 			memory--;
@@ -497,11 +499,14 @@ static int machine_menu(void)
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
 			{"Printer (Saves to the Card)", !cv && fujinet ? "FujiNet's" : NULL,
 			 cv || fujinet ? OSD_ITEM_LABEL : check(printer), M_PRINTER},
+			{"Parallel Printer Card (Saves Too)", NULL,
+			 cv ? OSD_ITEM_LABEL : check(parallel), M_CARD},
 			{"Start a New Printout", NULL,
-			 cv || fujinet || !printer ? OSD_ITEM_LABEL : 0, M_PAPER},
+			 cv || ((fujinet || !printer) && !parallel) ? OSD_ITEM_LABEL : 0, M_PAPER},
 			{"Clock Card (Eve SS-CC)", cv ? "None" : NULL,
 			 cv ? OSD_ITEM_LABEL : check(clock), M_CLOCK},
 			{"Speech Synthesizer (Lundy)", NULL, check(synth), M_SYNTH},
+			{"Video Chip", chips[bmadam_f18a()], OSD_ITEM_SUBMENU, M_VIDEO},
 			{"80-Column Unit", units[cv ? COLUMNS80_NONE : bmadam_columns80()],
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_COLUMNS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
@@ -553,6 +558,10 @@ static int machine_menu(void)
 			save_setting("printer", printer ? "0" : "1");
 			bmadam_printer_changed();
 			break;
+		case M_CARD:
+			save_setting("printer_card", parallel ? "0" : "1");
+			bmadam_printer_changed();
+			break;
 		case M_PAPER:
 			bmadam_printer_finish();
 			osd_message("What is printed next goes in a new file.", TRUE);
@@ -564,6 +573,14 @@ static int machine_menu(void)
 		case M_SYNTH:
 			save_setting("synthesizer", synth ? "0" : "1");
 			adam_set_synthesizer(!synth);
+			break;
+		case M_VIDEO:
+			i = osd_choose("Video Chip", chips, bmadam_f18a());
+			if (i >= 0 && i != bmadam_f18a()) {
+				save_setting("video_chip", i ? "f18a" : "tms9928a");
+				bmadam_restart_machine();
+				return TRUE;
+			}
 			break;
 		case M_COLUMNS:
 			i = osd_choose("80-Column Unit", units, bmadam_columns80());
@@ -1278,12 +1295,93 @@ static int profiles_menu(void)
 	}
 }
 
+/* ---- Snapshots ---------------------------------------------------------------- */
+
+static const char *const snapshot_exts[] = {SNAPSHOT_EXT, NULL};
+static char snapshot_dir[256];
+
+/* Goes back to the one in PATH. TRUE if the machine is that one now. */
+static int restore_snapshot(const char *path)
+{
+	char why[720];
+	enum snapshot_answer answer = bmadam_snapshot_open(path, why, sizeof why);
+	int ok = answer == SNAPSHOT_YES;
+	if (answer != SNAPSHOT_YES)
+		printf("Snapshot %s: %s\n", path, why);
+	if (answer == SNAPSHOT_ASK && !osd_confirm("Restore the Snapshot?", why)) {
+		bmadam_snapshot_close();
+		return FALSE;
+	}
+	if (answer != SNAPSHOT_NO)
+		ok = bmadam_snapshot_restore(why, sizeof why);
+	bmadam_snapshot_close();
+	if (!ok)
+		osd_message(why, TRUE);
+	return ok;
+}
+
+/* Returns TRUE to go on with the machine: saved, or as a snapshot had it. */
+static int snapshots_menu(void)
+{
+	enum { S_SAVE, S_LATEST, S_RESTORE, S_DELETE };
+	int sel = 0;
+	for (;;) {
+		char latest[512] = "", path[512], text[128], why[160];
+		int any = bmadam_snapshot_latest(latest, sizeof latest);
+		struct osd_item items[] = {
+			{"Save One Now (Ctrl+F12)", NULL, 0, S_SAVE},
+			{"Restore the Latest", NULL, any ? 0 : OSD_ITEM_LABEL, S_LATEST},
+			{"Restore...", NULL, any ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, S_RESTORE},
+			{"Delete...", NULL, any ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, S_DELETE},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"The latest is", NULL, OSD_ITEM_LABEL, -1},
+			{any ? base_name(latest) : "(none)", NULL, OSD_ITEM_LABEL, -1},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"A snapshot is the machine as it is, to", NULL, OSD_ITEM_LABEL, -1},
+			{"go on from later. Restoring brings its", NULL, OSD_ITEM_LABEL, -1},
+			{"cartridge, disks and settings back.", NULL, OSD_ITEM_LABEL, -1},
+			{"What programs have saved on the disks", NULL, OSD_ITEM_LABEL, -1},
+			{"since isn't undone.", NULL, OSD_ITEM_LABEL, -1},
+		};
+		switch (osd_menu("Snapshots", items, sizeof items / sizeof items[0], &sel)) {
+		case S_SAVE:
+			if (bmadam_snapshot_save(path, sizeof path, why, sizeof why)) {
+				snprintf(text, sizeof text, "Snapshot: %.100s", path);
+				osd_notify(text);
+				return TRUE;
+			}
+			osd_message(why, TRUE);
+			break;
+		case S_LATEST:
+			if (restore_snapshot(latest))
+				return TRUE;
+			break;
+		case S_RESTORE:
+			if (browse("Restore a Snapshot", snapshot_dir, sizeof snapshot_dir, SNAPSHOT_FOLDER,
+			           snapshot_exts, path, sizeof path)
+			    && restore_snapshot(path))
+				return TRUE;
+			break;
+		case S_DELETE:
+			if (browse("Delete a Snapshot", snapshot_dir, sizeof snapshot_dir, SNAPSHOT_FOLDER,
+			           snapshot_exts, path, sizeof path)
+			    && osd_confirm("Delete the Snapshot?", base_name(path)) && remove(path) != 0)
+				osd_message("Cannot delete it.", TRUE);
+			break;
+		default:
+			return FALSE;
+		}
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
 /* ---- Main menu ---------------------------------------------------------------- */
 
 void bmadam_menu(void)
 {
 	enum { M_CART, M_DISKS, M_COMPUTER, M_GAME, M_MACHINE, M_PROFILES, M_JOYSTICKS,
-	       M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT, M_REBOOT, M_OFF };
+	       M_SNAPSHOTS, M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT, M_REBOOT, M_OFF };
 	static int sel = 0;
 	char title[48], speed[48];
 
@@ -1301,6 +1399,7 @@ void bmadam_menu(void)
 			{"Machine", bmadam_machine_text(), OSD_ITEM_SUBMENU, M_MACHINE},
 			{"Profiles", bmadam_profile_running()->name, OSD_ITEM_SUBMENU, M_PROFILES},
 			{"Hand Controllers", NULL, OSD_ITEM_SUBMENU, M_JOYSTICKS},
+			{"Snapshots", NULL, OSD_ITEM_SUBMENU, M_SNAPSHOTS},
 			{"Video", NULL, OSD_ITEM_SUBMENU, M_VIDEO},
 			{"Sound", NULL, OSD_ITEM_SUBMENU, M_SOUND},
 			{"Network", NULL, OSD_ITEM_SUBMENU, M_NETWORK},
@@ -1316,7 +1415,7 @@ void bmadam_menu(void)
 		         bmadam_speed_percent(), cv ? "ColecoVision" : "ADAM");
 		chosen = osd_menu(title, items, sizeof(items) / sizeof(items[0]), &sel);
 
-		if (!running && chosen >= M_CART && chosen <= M_GAME) {
+		if (!running && ((chosen >= M_CART && chosen <= M_GAME) || chosen == M_SNAPSHOTS)) {
 			osd_message("The machine isn't running: its ROMs aren't on the card.", TRUE);
 			continue;
 		}
@@ -1334,6 +1433,7 @@ void bmadam_menu(void)
 		case M_MACHINE: leave = machine_menu() && adam_running(); break;
 		case M_PROFILES: leave = profiles_menu(); break;
 		case M_JOYSTICKS: joysticks_menu(); break;
+		case M_SNAPSHOTS: leave = snapshots_menu(); break;
 		case M_VIDEO: video_menu(); break;
 		case M_SOUND: sound_menu(); break;
 		case M_NETWORK: network_menu(); break;

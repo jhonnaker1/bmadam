@@ -44,9 +44,12 @@ struct adam_settings {
 	/* The printer: gets what the ADAM prints. NULL for none; with a
 	   fujinet_port the printer is FujiNet's. */
 	void (*printer)(void *ud, const uint8_t *data, int n);
+	/* The same for a parallel printer card, which FujiNet has nothing to do with. */
+	void (*printer_card)(void *ud, const uint8_t *data, int n);
 	int clock;              /* the ADAM has Eve's clock card */
 	int synthesizer;        /* it has the ADAM Speech Synthesizer; a ColecoVision too */
 	const uint8_t *speech;  /* the 2K ROM of both cards' speech chip, or NULL */
+	int f18a;               /* an F18A in the TMS9928A's place */
 	int columns80;          /* the ADAM's 80-column unit: COLUMNS80_* */
 };
 
@@ -56,6 +59,7 @@ struct adam_settings {
 int adam_start(const struct adam_settings *settings);
 /* Takes the printer away (NULL), or connects one, while the machine runs. */
 void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n));
+void adam_set_printer_card(void (*printer)(void *ud, const uint8_t *data, int n));
 /* Puts Eve's clock card in, or takes it out, while the machine runs. */
 void adam_set_clock(int on);
 /* The same for the ADAM Speech Synthesizer. */
@@ -73,6 +77,8 @@ void adam_set_columns80(int unit);
 int adam_showing_columns80(void);
 void adam_show_columns80(int on);
 int adam_running(void);
+/* What it was started with, and changed to since. */
+const struct adam_settings *adam_settings_now(void);
 int adam_is_colecovision(void);
 /* An ADAM after its game reset: running the cartridge, as a ColecoVision. */
 int adam_game_mode(void);
@@ -81,6 +87,8 @@ int adam_game_mode(void);
 void adam_run_frame(void);
 double adam_frame_rate(void);
 unsigned adam_frames(void);
+/* The machine has an F18A, whose picture is f18a_picture() and not adam_picture(). */
+int adam_has_f18a(void);
 /* The last frame's picture, RGB565, ADAM_PICTURE_W x ADAM_PICTURE_H. */
 const uint16_t *adam_picture(void);
 void adam_set_palette(int palette);
@@ -114,6 +122,16 @@ int adam_media_active(void);
 void adam_media_flush(void);
 /* A FujiNet (FujiNet-PC) is connected. */
 int adam_fujinet_connected(void);
+
+/* ---- Snapshots (snapshots.c) ---- */
+
+struct snapshot_io;
+/* The machine's state: of the snapshot of a machine with the same settings. */
+void adam_state(struct snapshot_io *io);
+/* A check sum (CRC-32) of the cartridge, and of what is in a drive, as it is now; 0
+   without one, or if it can't be read. */
+uint32_t adam_cartridge_sum(void);
+uint32_t adam_media_sum(int drive);
 
 /* A key on the ADAM's keyboard: its code (the ADAM Technical Reference
    Manual's keyboard table). */

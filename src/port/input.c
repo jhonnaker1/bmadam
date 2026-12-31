@@ -48,6 +48,7 @@
 #include "osd.h"
 #include "profiles.h"
 #include "screen_capture.h"
+#include "snapshots.h"
 
 /* Past a quarter of the range a stick counts as a direction. */
 #define STICK_LOW  (32768 - 8192)
@@ -427,9 +428,11 @@ static void keyboard(void)
 			continue;
 		}
 		if (usage == KEY_MENU) {
-			/* Shift+F12: a screen capture. */
+			/* Shift+F12: a screen capture; Ctrl+F12: a snapshot. */
 			if (pressed && (host_key_down(USAGE_LSHIFT) || host_key_down(USAGE_RSHIFT)))
 				bmadam_capture_key();
+			else if (pressed && (host_key_down(USAGE_LCTRL) || host_key_down(USAGE_RCTRL)))
+				bmadam_snapshot_key();
 			else if (pressed)
 				menu_requested = TRUE;
 			continue;

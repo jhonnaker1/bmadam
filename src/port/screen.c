@@ -13,6 +13,8 @@
  * The colours (palette=) are adamcore's: worked out from the TMS9928A
  * data sheet's, grey, stronger ones, and a green monitor's.
  *
+ * An F18A's (f18a.c) comes with its border, 568 pixels wide and 240 or 480 lines.
+ *
  * An 80-column unit's picture (h19.c), 640x500, takes the ADAM's place when it
  * is shown: light grey on black, or green with the green monitor's colours.
  *
@@ -27,6 +29,7 @@
 #include "../host.h"
 #include "adam_machine.h"
 #include "bmadam.h"
+#include "f18a.h"
 #include "h19.h"
 #include "profiles.h"
 
@@ -40,6 +43,8 @@ _Static_assert(PICTURE_W == BMADAM_PICTURE_W && PICTURE_H == BMADAM_PICTURE_H,
                "the picture's size in bmadam.h");
 #define SCALE 2
 _Static_assert(SCALE == 2, "two pixels of the same colour to a byte in bmadam_screen_line()");
+_Static_assert(F18A_W == PICTURE_W * SCALE && F18A_H_MAX == PICTURE_H * SCALE,
+               "the F18A's picture has the same size");
 _Static_assert(H19_W <= BMADAM_CAPTURE_W && H19_H <= BMADAM_FB_H, "the 80-column picture's size");
 
 static const char *const palette_names[BMADAM_PALETTES] = {
@@ -52,6 +57,8 @@ static int palette = -1;
 
 static uint16_t shown[ADAM_PICTURE_W * ADAM_PICTURE_H];
 static int have_shown, bottom_dirty;
+static uint16_t shown_f18a[F18A_W * F18A_H_MAX];
+static int f18a_lines;             /* of shown_f18a, 0 when the TMS9928A's is shown */
 static int columns80;              /* the picture is the 80-column unit's */
 
 int bmadam_palette(void)
@@ -125,6 +132,32 @@ static void copy_lines(int y0, int y1)
    notification and statusbar.c's disk light). */
 #define OVERLAY_LINES (48 / SCALE)
 
+/* The F18A's picture from the display's line Y0 on. */
+static void copy_f18a(int y0)
+{
+	int y;
+	for (y = y0; y < F18A_H_MAX; y++)
+		memcpy(fb + (size_t) y * fb_pitch, shown_f18a + y * f18a_lines / F18A_H_MAX * F18A_W,
+		       F18A_W * sizeof(*fb));
+}
+
+static int show_f18a(int force)
+{
+	int lines, drawn = FALSE;
+	const uint16_t *picture = f18a_picture(&lines);
+	size_t size = (size_t) lines * F18A_W * sizeof(*picture);
+	if (force || lines != f18a_lines || memcmp(picture, shown_f18a, size) != 0) {
+		memcpy(shown_f18a, picture, size);
+		f18a_lines = lines;
+		copy_f18a(0);
+		drawn = TRUE;
+	} else if (bottom_dirty) {
+		copy_f18a(F18A_H_MAX - OVERLAY_LINES * SCALE);
+	}
+	bottom_dirty = FALSE;
+	return drawn;
+}
+
 void bmadam_screen_dirty_bottom(void)
 {
 	bottom_dirty = TRUE;
@@ -151,6 +184,12 @@ int bmadam_screen_copy(int force)
 		bottom_dirty = FALSE;
 		return h19_draw(fb, fb_pitch, ink80(), 0, force, adam_frames());
 	}
+	if (adam_has_f18a())
+		return show_f18a(force);
+	if (f18a_lines != 0) {
+		f18a_lines = 0;
+		force = TRUE;
+	}
 	if (force || memcmp(picture, shown, sizeof shown) != 0) {
 		memcpy(shown, picture, sizeof shown);
 		have_shown = TRUE;
@@ -167,9 +206,16 @@ int bmadam_screen_copy(int force)
 }
 
 /* The colours in the picture last shown, for captures: adamcore gives RGB565
-   and not the TMS9928A's colour numbers, but there are never more than 16. */
-static uint16_t used[16];
+   and not the TMS9928A's colour numbers, but there are never more than 16. The
+   F18A has 64 at a time, but programs can change them on the way down the picture:
+   those after the 256th are left black. */
+static uint16_t used[256];
 static int n_used;
+
+int bmadam_screen_colours(void)
+{
+	return f18a_lines != 0 && !columns80 ? 256 : 16;
+}
 
 static uint8_t colour_index(uint16_t c)
 {
@@ -177,7 +223,7 @@ static uint8_t colour_index(uint16_t c)
 	for (i = 0; i < n_used; i++)
 		if (used[i] == c)
 			return (uint8_t) i;
-	if (n_used == 16)
+	if (n_used == bmadam_screen_colours())
 		return 0;
 	used[n_used] = c;
 	return (uint8_t) n_used++;
@@ -200,12 +246,22 @@ static int picture_line(int y, uint8_t line[PICTURE_W])
 	return TRUE;
 }
 
-int bmadam_screen_line(int y, uint8_t *line)
+int bmadam_screen_line(int y, uint8_t line[BMADAM_CAPTURE_W])
 {
 	static uint8_t pixels[PICTURE_W];
 	int x;
 	if (columns80) {
 		h19_line(y, line);
+		return TRUE;
+	}
+	if (f18a_lines != 0) {
+		const uint16_t *src = shown_f18a + y * f18a_lines / F18A_H_MAX * F18A_W;
+		if (y == 0) {
+			n_used = 0;
+			colour_index(0);
+		}
+		for (x = 0; x < F18A_W; x++)
+			line[x] = x > 0 && src[x] == src[x - 1] ? line[x - 1] : colour_index(src[x]);
 		return TRUE;
 	}
 	if (y % SCALE == 0 && !picture_line(y / SCALE, pixels))
@@ -215,16 +271,17 @@ int bmadam_screen_line(int y, uint8_t *line)
 	return TRUE;
 }
 
-void bmadam_screen_palette(uint8_t rgb[16][3])
+int bmadam_screen_palette(uint8_t rgb[256][3])
 {
-	int i;
-	for (i = 0; i < 16; i++) {
+	int i, n = bmadam_screen_colours();
+	for (i = 0; i < n; i++) {
 		uint16_t c = columns80 ? (i == 1 ? ink80() : 0) : i < n_used ? used[i] : 0;
 		int r = c >> 11, g = (c >> 5) & 63, b = c & 31;
 		rgb[i][0] = (uint8_t) (r << 3 | r >> 2);
 		rgb[i][1] = (uint8_t) (g << 2 | g >> 4);
 		rgb[i][2] = (uint8_t) (b << 3 | b >> 2);
 	}
+	return n;
 }
 
 void bmadam_screen_view(int *w, int *h, double *aspect)

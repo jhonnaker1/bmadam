@@ -216,14 +216,17 @@ release), and boot.
 | `src/port/platform.c`        | The front end: the frame loop, settings, web UI requests |
 | `src/port/machine.c`, `adam_machine.h` | The ADAM on adamcore: the ROMs, cartridges (MegaCart), the disk and data drives, the controllers |
 | `src/port/screen.c`          | The ADAM's picture to the display           |
+| `src/port/f18a.c`, `pico9918.mk`, `pico9918/` | The F18A: pico9918-core on adamcore's video chip hook, and how it is built |
 | `src/port/audio.c`           | adamcore's sound to the output, kept about half full |
 | `src/port/keymap.c`          | The PC's keyboard as the ADAM's             |
 | `src/port/input.c`           | Keyboard, gamepads, GPIO joysticks and the mouse as the hand controllers |
-| `src/port/printer.c`         | The printer: what it is sent, as text files on the card |
+| `src/port/printer.c`         | The ADAM's printer and the parallel printer card's: what they are sent, as text files on the card |
+| `src/port/paper.c`           | The page in the printer card's printer, dot by dot: printed pictures as PNG files |
 | `src/port/roms.c`            | The ROMs on the card                        |
 | `src/port/menu.c`, `osd.c`, `font_adam.h` | The menu, its on-screen display and font (`tools/make_font.py`) |
 | `src/port/profiles.c`        | Profiles: more than one machine on the card |
 | `src/port/screen_capture.c`  | Screen captures                             |
+| `src/port/snapshots.c`, `core_state.c`, `snapshot_io.h` | Snapshots: the file and going back to one; adamcore's state in it; how the parts are written |
 | `src/port/web_media.h`       | The web UI's drives and cartridge slot (in `platform.c`) |
 | `src/update/`                | The BMAdam Updater (from BMC64, through BMA800XL, BMAmiga, BMTRS80 and BMTI994A) |
 | `src/port/fswrap.c`          | File calls on the Pi (`--wrap`): `stat()` of the card's root, which FatFs can't do, and the USB sticks' folders |
@@ -234,6 +237,7 @@ release), and boot.
 | `src/pi45/`                  | Pi 5 fan control and power button           |
 | `sdcard/`                    | Files for the SD card                       |
 | `third_party/adamcore`       | adamcore (submodule)                        |
+| `third_party/pico9918-core`  | The F18A's library (submodule)              |
 | `third_party/zlib`           | zlib (submodule), for the updater           |
 | `third_party/circle-stdlib`  | Circle and newlib (submodule)               |
 | `src/av/`                    | Shared Pi 4/5 video, ARM scaling / CRT shader and sound |

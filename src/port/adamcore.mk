@@ -38,14 +38,17 @@ ADAMCORE_PORT_SRCS = \
 	adamcore_net.c \
 	audio.c \
 	blank_media.c \
+	core_state.c \
+	f18a.c \
 	h19.c \
 	input.c \
 	keymap.c \
 	machine.c \
-	printer.c \
+	paper.c printer.c \
 	roms.c \
 	screen.c \
 	screen_capture.c \
+	snapshots.c \
 	statusbar.c
 
 # adamcore's own warnings are left alone (-w).

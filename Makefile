@@ -26,12 +26,15 @@ BMADAM_GIT ?= $(shell tools/version.sh --git)
 ADAMCORE_VERSION := $(shell git -C third_party/adamcore rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 include src/port/adamcore.mk
+include src/port/pico9918.mk
 # zlib: release zips.
 include src/port/zlib.mk
 
 BUILD := build
 ADAMCORE_OBJS := $(addprefix $(BUILD)/adamcore/,$(ADAMCORE_SRCS:.c=.o))
 ADAMCORE_LIB := $(BUILD)/libadamcore.a
+PICO9918_OBJS := $(addprefix $(BUILD)/pico9918/,$(PICO9918_SRCS:.c=.o))
+PICO9918_LIB := $(BUILD)/libpico9918.a
 ZLIB := third_party/zlib
 ZLIB_OBJS := $(addprefix $(BUILD)/zlib/,$(ZLIB_SRCS:.c=.o))
 ZLIB_LIB := $(BUILD)/libz.a
@@ -116,6 +119,22 @@ $(ADAMCORE_LIB): $(ADAMCORE_OBJS)
 # The port's files see adamcore's headers.
 src/port/%.o src/port/%.d: CFLAGS += -I $(ADAMCORE)/include -I $(ADAMCORE)/src
 
+# pico9918-core, likewise: the F18A.
+$(PICO9918_OBJS): $(BUILD)/pico9918/%.o: $(PICO9918)/%.c
+	@mkdir -p $(dir $@)
+	@echo "  CC    $<"
+	@$(CC) $(CFLAGS) $(PICO9918_CFLAGS) -c -o $@ $<
+
+$(PICO9918_LIB): $(PICO9918_OBJS)
+	@echo "  AR    $@"
+	@rm -f $@
+	@$(AR) cr $@ $(PICO9918_OBJS)
+
+# Snapshots and printed pictures: zlib packs them, and has the check sums.
+src/port/machine.o src/port/machine.d src/port/snapshots.o src/port/snapshots.d src/port/paper.o src/port/paper.d: CFLAGS += -I $(ZLIB)
+
+src/port/f18a.o src/port/f18a.d: CFLAGS += $(PICO9918_DEFINES) $(PICO9918_INCLUDES)
+
 # zlib, likewise, for the updater.
 $(ZLIB_OBJS): $(BUILD)/zlib/%.o: $(ZLIB)/%.c
 	@mkdir -p $(dir $@)
@@ -138,7 +157,7 @@ src/webui/webui_assets.c: $(WEBUI_ASSETS) tools/gen_webui_assets.py \
 	@echo "  GEN   $@"
 	@python3 tools/gen_webui_assets.py
 
-$(TARGET).img: $(ADAMCORE_LIB) $(ZLIB_LIB)
+$(TARGET).img: $(ADAMCORE_LIB) $(PICO9918_LIB) $(ZLIB_LIB)
 
 ifneq ($(filter 4 5,$(RASPPI)),)
 VIDEOCORE_LIBS :=
@@ -152,7 +171,7 @@ VIDEOCORE_LIBS := \
 	$(CIRCLEHOME)/addon/linux/liblinuxemu.a
 endif
 
-LIBS := $(ADAMCORE_LIB) $(ZLIB_LIB) \
+LIBS := $(ADAMCORE_LIB) $(PICO9918_LIB) $(ZLIB_LIB) \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
 	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \

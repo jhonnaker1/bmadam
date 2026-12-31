@@ -82,7 +82,7 @@ void bmadam_set_disk_activity(int on);
 /* The machine's settings (in bmadam.cfg) changed: ADAM or ColecoVision,
    the Super Game Module. It is built again and starts afresh. */
 void bmadam_restart_machine(void);
-/* The printer= setting changed. */
+/* The printer= or printer_card= setting changed. */
 void bmadam_printer_changed(void);
 /* Another profile runs (profiles.c): the machine is built again from its
    settings, with its cartridge and media. */
@@ -103,6 +103,8 @@ int bmadam_memory_expander(void);
 /* The ADAM's 80-column unit (columns80=): COLUMNS80_* (adam_machine.h), and a
    unit's value for the setting. */
 int bmadam_columns80(void);
+/* The video chip is an F18A (video_chip=), not the TMS9928A. */
+int bmadam_f18a(void);
 const char *bmadam_columns80_value(int unit);
 
 /* usbsticks.c: the USB sticks as the folders USB:, USB2: and USB3: in the
@@ -179,16 +181,18 @@ void bmadam_screen_view(int *w, int *h, double *aspect);
 void bmadam_screen_dirty_bottom(void);
 /* The picture last copied, of bmadam_screen_view()'s size, with its border and
    nothing drawn over it, for screen captures: line Y, two pixels to a byte (the
-   left one in the high half), as numbers 0-15 (FALSE if there is none yet), from
-   line 0 on, and then the colours those stand for. */
+   left one in the high half), as numbers 0-15, or a byte each with an F18A, whose
+   picture has more colours (FALSE if there is none yet), from line 0 on, and then the
+   colours those stand for: 16 or 256, which bmadam_screen_palette() returns. */
 #define BMADAM_CAPTURE_W 640        /* the widest */
 #define BMADAM_PICTURE_W 284
 #define BMADAM_PICTURE_H 240
-int bmadam_screen_line(int y, uint8_t *line);
+int bmadam_screen_line(int y, uint8_t line[BMADAM_CAPTURE_W]);
+int bmadam_screen_colours(void);     /* 16 or 256 */
 /* The display's size and place in the frame buffer, after the picture shown
    changed to the 80-column unit's or back (platform.c). */
 void bmadam_apply_view(void);
-void bmadam_screen_palette(uint8_t rgb[16][3]);
+int bmadam_screen_palette(uint8_t rgb[256][3]);
 /* The colours (palette=): adamcore's. */
 #define BMADAM_PALETTES 4
 int bmadam_palette(void);

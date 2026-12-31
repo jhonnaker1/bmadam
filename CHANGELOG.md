@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.0 – 2026-12-31
+
+- Snapshots: Ctrl+F12, or *Snapshots* in the menu, saves the machine as it is
+  on the card, to go on from there later, with its cartridge, disks and
+  settings
+- A parallel printer card for the ADAM (Machine, Parallel Printer Card), as many
+  had for an Epson: what TDOS, SmartBASIC 1.2 and other programs print to it is
+  saved as text in the `printouts` folder too, and pages with pictures (PowerPAINT,
+  Simple Painter) or characters of the program's own as PNG files
+- PowerPAINT lists the files on its disk instead of saying "missing media": the
+  drives take only the lower half of a block's number, as the ADAM's do
+- F18A video (Machine, Video Chip): Matthew Hagerty's replacement for the
+  TMS9928A, with 80 columns, 64 colours of 4096, better sprites and a processor
+  of its own, for the ADAM and the ColecoVision. CP/M 3.0a, *CGAnabalt* and
+  *Domino Man* are for it; everything else runs as before. It is Troy Schrapel's
+  pico9918-core. The TMS9928A stays the default
+
 ## 0.7.0 – 2026-12-30
 
 - The ADAM Speech Synthesizer, Eric Pearson's design sold by Lundy

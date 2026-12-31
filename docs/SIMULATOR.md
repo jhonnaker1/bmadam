@@ -41,12 +41,12 @@ sudo apt install build-essential git curl unzip python3 gdb strace
 **macOS**: install Xcode's command line tools (`xcode-select --install`),
 which include `clang`, `make`, `git` and the `lldb` debugger.
 
-Get the source, with adamcore and zlib (git submodules):
+Get the source, with adamcore, pico9918-core and zlib (git submodules):
 
 ```
 git clone https://github.com/jhonnaker1/bmadam
 cd bmadam
-git submodule update --init third_party/adamcore third_party/zlib
+git submodule update --init third_party/adamcore third_party/pico9918-core third_party/zlib
 ```
 
 (`git clone --recursive` works too, but also fetches circle-stdlib, which
@@ -86,6 +86,11 @@ that drive and saves a file there):
 ```
 BMADAM_ROMS=~/adam/roms BMADAM_MEDIA=~/adam/software tools/hostsim/run_tests.sh
 ```
+
+`snapshot_test.c` checks snapshots with the ROMs: a machine is saved and goes on,
+another one takes its state and does the same, and both must end up the same to
+the last bit, for programs that use each part of it. With `cpm.dsk`, snapshots
+are also saved and restored with the keys and the menu.
 
 Each test runs in its own folder under `tools/hostsim/out/`, which stands
 in for the SD card, with its log (`log.txt`) and screenshots (`.ppm`).

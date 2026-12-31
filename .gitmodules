@@ -9,3 +9,6 @@
 	path = third_party/zlib
 	url = https://github.com/madler/zlib.git
 	ignore = dirty
+[submodule "third_party/pico9918-core"]
+	path = third_party/pico9918-core
+	url = https://github.com/visrealm/pico9918-core.git

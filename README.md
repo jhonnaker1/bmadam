@@ -52,11 +52,14 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - The ADAM's add-ons: memory expanders up to 2 MB, Eve Electronics' clock
   and speech card, the ADAM Speech Synthesizer (for a ColecoVision too), and
   80 columns with Orphanware's unit or Eve's
+- The F18A video chip in place of the TMS9928A, for the software that needs one
 - New blank disks and data packs, made from the menu or the web UI, and hard
   drives, from the menu
-- What the ADAM prints, saved as text files on the card
+- What the ADAM prints, on its own printer or a parallel printer card, saved as
+  text files on the card, and printed pictures as PNG files
 - Profiles: more than one ADAM or ColecoVision on the card, each with its
   own cartridge, disks and controllers, switched without a reboot
+- Snapshots (Ctrl+F12): save a game or a program where it is, and go on later
 - Screen captures (Shift+F12), saved on the card
 - Updates itself from a release zip, keeping your files
 - No shutdown needed: just switch it off
@@ -117,6 +120,7 @@ the CRT effect and smooth scaling are drawn by the 3D GPU. See
 | F12                  | BMAdam's menu                                     |
 | Shift+F11            | The 80-column unit's screen or the ADAM's         |
 | Shift+F12            | Save a screen capture on the card                 |
+| Ctrl+F12             | Save a snapshot of the machine on the card        |
 | F11                  | The keyboard is the ADAM's or hand controller 1   |
 | F1 to F6             | The Smart Keys I to VI                            |
 | F7, F8, F9, F10      | WILD CARD, UNDO, MOVE/COPY, STORE/GET             |
@@ -177,6 +181,7 @@ src/port/usbsticks.c       USB sticks in the menu's file browser (with fswrap.c)
 src/port/adamcore.mk       adamcore's source list
 src/patches/               Changes to Circle and newlib
 third_party/adamcore       adamcore (submodule)
+third_party/pico9918-core  The F18A (submodule), for src/port/f18a.c
 third_party/circle-stdlib  Circle and newlib (submodule)
 src/av/, src/v3d/, src/kms Shared Pi 4/5 video, GPU and display drivers
 tools/hostsim              Runs the emulator port on a PC for testing

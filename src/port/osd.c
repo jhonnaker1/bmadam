@@ -599,25 +599,31 @@ int osd_edit(const char *title, char *text, size_t size, int secret)
 
 /* Word wraps TEXT into lines of at most WIDTH characters; returns how many
    lines were drawn from ROW on. */
+/* The next line of *TEXT, which goes on after it. */
+static void wrap_line(char line[OSD_COLS + 1], const char **text)
+{
+	int len = (int) strcspn(*text, "\n");
+	int width = OSD_COLS - 2;
+	if (len > width) {
+		int cut = width;
+		while (cut > 0 && (*text)[cut] != ' ')
+			cut--;
+		len = cut > 0 ? cut : width;
+	}
+	snprintf(line, OSD_COLS + 1, "%.*s", len, *text);
+	*text += len;
+	if (**text == ' ' || **text == '\n')
+		(*text)++;
+}
+
 static int draw_wrapped(int row, int max_rows, const char *text, uint16_t fg)
 {
 	int drawn = 0;
 	while (*text != '\0' && drawn < max_rows) {
 		char line[OSD_COLS + 1];
-		int len = (int) strcspn(text, "\n");
-		int width = OSD_COLS - 2;
-		if (len > width) {
-			int cut = width;
-			while (cut > 0 && text[cut] != ' ')
-				cut--;
-			len = cut > 0 ? cut : width;
-		}
-		snprintf(line, sizeof(line), "%.*s", len, text);
+		wrap_line(line, &text);
 		put_text(1, row + drawn, line, fg, C_BG);
 		drawn++;
-		text += len;
-		if (*text == ' ' || *text == '\n')
-			text++;
 	}
 	return drawn;
 }
@@ -654,14 +660,20 @@ void osd_info(const char *title, const char *text)
 
 int osd_confirm(const char *title, const char *question)
 {
-	struct osd_item items[4] = {
-		{question, NULL, OSD_ITEM_LABEL, -1},
-		{"", NULL, OSD_ITEM_LABEL, -1},
-		{"Yes", NULL, 0, 1},
-		{"No", NULL, 0, 0},
-	};
-	int sel = 3;
-	return osd_menu(title, items, 4, &sel) == 1;
+	enum { LINES = 12 };
+	char lines[LINES][OSD_COLS + 1];
+	struct osd_item items[LINES + 3];
+	int n = 0, sel;
+	while (*question != '\0' && n < LINES) {
+		wrap_line(lines[n], &question);
+		items[n] = (struct osd_item) {lines[n], NULL, OSD_ITEM_LABEL, -1};
+		n++;
+	}
+	items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+	items[n++] = (struct osd_item) {"Yes", NULL, 0, 1};
+	sel = n;
+	items[n++] = (struct osd_item) {"No", NULL, 0, 0};
+	return osd_menu(title, items, n, &sel) == 1;
 }
 
 /* ---- File browser ------------------------------------------------------------- */

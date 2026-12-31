@@ -45,7 +45,10 @@
 
 #include "adamcore.h"
 #include "adamcore_debug.h"
+#include "core_state.h"
+#include "f18a.h"
 #include "h19.h"
+#include "zlib.h"      /* crc32() */
 #include "machine.h"   /* adamcore's: its VDP and clocks, for the menu and tests */
 
 #include "../host.h"
@@ -63,6 +66,7 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 static adamcore *core;
 static struct adam_settings settings;
 static unsigned frames;
+static int restored;           /* from a snapshot: FujiNet mustn't start it again */
 
 /* ---- The cartridge ----------------------------------------------------------- */
 
@@ -473,8 +477,14 @@ int adam_start(const struct adam_settings *s)
 	core = adamcore_create(&cfg);
 	if (core == NULL)
 		return -1;
+	if (s->f18a) {
+		f18a_set_palette(s->palette);
+		if (f18a_connect(core) != 0)
+			settings.f18a = 0;
+	}
 	adamcore_set_block_ops(core, &block_ops, NULL);
 	adam_set_printer(s->printer);
+	adam_set_printer_card(s->printer_card);
 	adam_set_clock(s->clock);
 	adam_set_synthesizer(s->synthesizer);
 	adam_set_columns80(s->columns80);
@@ -482,6 +492,7 @@ int adam_start(const struct adam_settings *s)
 		hard_drive_connect(i);
 	cart_install();
 	frames = 0;
+	restored = FALSE;
 	return 0;
 }
 
@@ -490,6 +501,13 @@ void adam_set_printer(void (*printer)(void *ud, const uint8_t *data, int n))
 	settings.printer = printer;
 	if (core != NULL && settings.fujinet_port == 0)
 		adamcore_set_printer(core, printer, NULL);
+}
+
+void adam_set_printer_card(void (*printer)(void *ud, const uint8_t *data, int n))
+{
+	settings.printer_card = printer;
+	if (core != NULL)
+		adamcore_set_parallel_printer(core, printer, NULL);
 }
 
 void adam_set_clock(int on)
@@ -590,6 +608,11 @@ int adam_fujinet_connected(void)
 	return core != NULL && adamcore_boip_connected(core);
 }
 
+const struct adam_settings *adam_settings_now(void)
+{
+	return &settings;
+}
+
 int adam_running(void)
 {
 	return core != NULL;
@@ -615,6 +638,12 @@ void adam_run_frame(void)
 		return;
 	adamcore_run_frame(core);
 	frames++;
+	/* adamcore starts the ADAM again when a FujiNet first connects, for EOS to find
+	   it: not the program of a snapshot. */
+	if (restored && adamcore_boip_connected(core)) {
+		core->pending_reset = -1;
+		restored = FALSE;
+	}
 }
 
 double adam_frame_rate(void)
@@ -625,6 +654,11 @@ double adam_frame_rate(void)
 unsigned adam_frames(void)
 {
 	return frames;
+}
+
+int adam_has_f18a(void)
+{
+	return core != NULL && settings.f18a;
 }
 
 const uint16_t *adam_picture(void)
@@ -639,6 +673,7 @@ void adam_set_palette(int palette)
 	settings.palette = palette;
 	if (core != NULL)
 		adamcore_set_palette(core, palette);
+	f18a_set_palette(palette);
 }
 
 void adam_sound(int16_t *samples, int n)
@@ -658,6 +693,7 @@ void adam_reset(int game, int power)
 		adam_start(&settings);
 		return;
 	}
+	restored = FALSE;
 	adamcore_request_reset(core, game ? 1 : 0);
 	columns80_wait();
 }
@@ -705,6 +741,44 @@ void adam_spinner(int n, int steps)
 		adamcore_turn_spinner(core, n, steps);
 }
 
+/* ---- Snapshots --------------------------------------------------------------- */
+
+void adam_state(struct snapshot_io *io)
+{
+	uint32_t bank = cart_bank;
+	core_state(io, core);
+	SNAP(io, bank);
+	SNAP(io, showing80);
+	SNAP(io, waiting80);
+	if (settings.columns80 != COLUMNS80_NONE)
+		h19_state(io);
+	if (settings.f18a)
+		f18a_state(io);
+	if (io->way != SNAPSHOT_LOAD)
+		return;
+	cart_bank = cart_banks > 0 ? bank % cart_banks : 0;
+	bell_left = 0;
+	restored = settings.fujinet_port > 0 && !adamcore_boip_connected(core);
+}
+
+uint32_t adam_cartridge_sum(void)
+{
+	return cart != NULL ? (uint32_t) crc32(0, cart, cart_size) : 0;
+}
+
+uint32_t adam_media_sum(int drive)
+{
+	static uint8_t buf[16384];
+	uLong sum = 0;
+	size_t n;
+	FILE *f = drives[drive].file;
+	if (f == NULL || fseek(f, 0, SEEK_SET) != 0)
+		return 0;
+	while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+		sum = crc32(sum, buf, (uInt) n);
+	return (uint32_t) sum;
+}
+
 /* ---- For the tests ----------------------------------------------------------- */
 
 void adam_screen_text(char *out, unsigned size)
@@ -720,6 +794,10 @@ void adam_screen_text(char *out, unsigned size)
 		return;
 	if (showing80) {
 		h19_text(out, size);
+		return;
+	}
+	if (settings.f18a) {
+		f18a_text(out, size);
 		return;
 	}
 	v = &core->vdp;

@@ -280,14 +280,14 @@ check_log nodrive "media result: no drive" "and nothing goes in"
 
 echo "The clock and Sync Time Now in the Network menu"
 # Menu, Network (nine down, past the line), Sync Time Now (eight down).
-BMADAM_IP=192.0.2.1 run clock 60 "" "$(key $F12 100)$(downs 9 110)$(key $ENTER 160)$(downs 8 170)210 shot unset.ppm\n$(key $ENTER 220)250 shot syncing.ppm\n350 shot set.ppm\n$(key $ENTER 360)390 shot again.ppm\n490 shot done.ppm\n500 quit\n"
+BMADAM_IP=192.0.2.1 run clock 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 8 170)210 shot unset.ppm\n$(key $ENTER 220)250 shot syncing.ppm\n350 shot set.ppm\n$(key $ENTER 360)390 shot again.ppm\n490 shot done.ppm\n500 quit\n"
 check_log clock "clock sync asked for" "Sync Time Now asks for the time"
 differ clock unset syncing
 differ clock syncing set
 differ clock set again
 same clock set done
 check_nolog clock "reboot requested" "nothing else is chosen"
-run clockoff 60 "" "$(key $F12 100)$(downs 9 110)$(key $ENTER 160)$(downs 8 170)$(key $ENTER 210)240 shot off.ppm\n250 quit\n"
+run clockoff 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 8 170)$(key $ENTER 210)240 shot off.ppm\n250 quit\n"
 check_nolog clockoff "clock sync asked for" "not without a network"
 
 echo "Wi-Fi settings changed in the menu keep the Wi-Fi key"
@@ -295,7 +295,7 @@ echo "Wi-Fi settings changed in the menu keep the Wi-Fi key"
 wifi() {
     mkdir -p "$OUT/$1"
     printf 'country=US\n\nnetwork={\n\tssid="Home"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n}\n' "$2" > "$OUT/$1/wpa_supplicant.conf"
-    run "$1" 60 "" "$(key $F12 100)$(downs 9 110)$(key $ENTER 160)$(downs 4 170)$(key $ENTER 195)$(key 0x2a 200)$(key 0x2a 205)210 type GB\n$(key $ENTER 230)260 quit\n"
+    run "$1" 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 4 170)$(key $ENTER 195)$(key 0x2a 200)$(key 0x2a 205)210 type GB\n$(key $ENTER 230)260 quit\n"
     check_cfg "$1" wpa_supplicant.conf "^country=GB" "the country changed"
     if grep -qF "psk=$2" "$OUT/$1/wpa_supplicant.conf"; then
         pass "$1: $3"
@@ -439,6 +439,84 @@ if [ -n "$ROMS" ]; then
         fail noprinter "printer=0 still prints"
     else
         pass "noprinter: printer=0 is no printer"
+    fi
+
+    echo "The parallel printer card"
+    # A disk that starts a program which prints as the ADAM's programs do: it
+    # waits for bit 0 of port 40H, then writes the character there.
+    mkdir -p "$OUT/parallel"
+    python3 - "$OUT/parallel/print.dsk" <<'PY'
+import sys
+text = b'\x1b@\x0eHello card\x14\r\nTwo\r\n\x1bK\x08\x01' + b'\xaa' * 264 + b'\r\n'
+# It ends at a byte of FFH.
+text += b'\xff'
+code = bytes.fromhex('F3 3100D8 21 0000 7E 3C 28FE 3D F5 DB40 E601 28FA F1 D340 23 18EE')
+where = 0xC800 + len(code)          # the boot block is loaded at C800H
+code = code[:5] + where.to_bytes(2, 'little') + code[7:]
+open(sys.argv[1], 'wb').write((code + text).ljust(160 * 1024, b'\0'))
+PY
+    run parallel 60 "disk1=print.dsk" "700 quit\n" "$ROMS"
+    check_cfg parallel printouts/000001-print.txt "^Hello card$" "a program's text, without its printer codes"
+    check_cfg parallel printouts/000001-print.txt "^Two$" "and its next line"
+    check_log parallel "a picture, saved to .*printouts/000002-print.png" "and the page with its picture"
+    if python3 - "$OUT/parallel/printouts/000002-print.png" <<'PY'
+import struct, sys, zlib
+png = open(sys.argv[1], 'rb').read()
+w, h = struct.unpack('>II', png[16:24])
+at, data = 8, b''
+while at < len(png):
+    n, = struct.unpack('>I', png[at:at + 4])
+    if png[at + 4:at + 8] == b'IDAT':
+        data += png[at + 8:at + 8 + n]
+    at += n + 12
+line = 1 + (w + 7) // 8
+page = zlib.decompress(data)
+# The third line of the page: 264 dots at 60 to the inch, 90 from the edge.
+row = page[line * 123 + 1:line * 124]
+black = [x for x in range(w) if row[x >> 3] & 0x80 >> (x & 7)]
+sys.exit(not (w == 3060 and h == 3960 and black[0] == 87 and black[-1] == 90 + 263 * 6 + 3))
+PY
+    then
+        pass "parallel: which is where it should be"
+    else
+        fail parallel "the picture isn't where it should be"
+    fi
+    # With FujiNet the ADAM's printer is FujiNet's, but not this one.
+    run parallelfuji 60 "disk1=../parallel/print.dsk fujinet=1 fujinet_port=9961" "700 quit\n" "$ROMS"
+    check_cfg parallelfuji printouts/000001-print.txt "^Hello card$" "with FujiNet on too"
+    # The menu: Machine (four down), Parallel Printer Card (eight down).
+    run noparallel 60 "disk1=../parallel/print.dsk" "$(key $F12 20)$(downs 4 30)$(key $ENTER 60)$(downs 8 70)$(key $ENTER 110)$(key $F12 130)800 quit\n" "$ROMS"
+    check_cfg noparallel bmadam.cfg "^printer_card=0" "Parallel Printer Card: off, saved to bmadam.cfg"
+    if [ -e "$OUT/noparallel/printouts" ]; then
+        fail noparallel "printer_card=0 still prints"
+    else
+        pass "noparallel: and then nothing is saved"
+    fi
+
+    echo "Block numbers"
+    # A disk that reads its block 1 with something in the number's upper half, as
+    # PowerPAINT does, and writes block 2 so: the ADAM's drives don't look there.
+    # It prints Y for each that went well (EOS's read and write a block), else N.
+    mkdir -p "$OUT/blocknumber"
+    python3 - "$OUT/blocknumber/block.dsk" <<'PY'
+import sys
+read = bytes.fromhex('3E04 01BEBE 110100 2100D4 CDF3FC')
+write = bytes.fromhex('3E04 01BEBE 110200 2100D4 CDF6FC')
+wrong = bytes.fromhex('3E04 010000 110101 2100D8 CDF3FC')      # there is no block 257
+# Sent to the parallel printer: Y when Z is set, else N.
+say = bytes.fromhex('F5 DB40 E601 28FA F1 3E59 2802 3E4E D340')
+code = read + say + write + say + wrong + say + bytes.fromhex('F3 18FE')
+disk = bytearray(160 * 1024)
+disk[:len(code)] = code
+disk[1024:2048] = b'block one ' * 102 + b'....'
+open(sys.argv[1], 'wb').write(disk)
+PY
+    run blocknumber 60 "disk1=block.dsk" "900 quit\n" "$ROMS"
+    check_cfg blocknumber printouts/000001-block.txt "^YYN$" "the upper half of a block's number doesn't matter, the lower does"
+    if [ "$(dd if="$OUT/blocknumber/block.dsk" bs=1024 skip=2 count=1 2> /dev/null | head -c 9)" = "block one" ]; then
+        pass "blocknumber: and it was written where it should be"
+    else
+        fail blocknumber "the block wasn't written"
     fi
 
     echo "The mouse as a spinner"
@@ -636,7 +714,7 @@ PY
     # (The unit's view comes back with the menu closed, before the reset.)
     views "568x480 640x500 640x460 640x500 568x480 640x500 " "a reset shows the ADAM's, until the program starts"
     # Menu, Machine (four down), 80-Column Unit (ten down): Orphanware.
-    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 11 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
+    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 13 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
     check_cfg columns bmadam.cfg "^columns80=orphanware" "80-Column Unit: Orphanware, saved to bmadam.cfg"
     echo "The clock card"
     # A disk that starts a program showing the 13 digits of the Eve clock as
@@ -685,7 +763,7 @@ PY
     check_text clockcard "905=1922488" "the time a program set, after a computer reset"
     run clockcard 60 "disk1=clock.dsk" "600 text\n601 quit\n" "$ROMS"
     check_text clockcard "0008410106" "without a network: from 2026-01-01"
-    run clockcard 60 "disk1=clock.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 9 650)690 shot menu.ppm\n$(key $ENTER 700)720 shot off.ppm\n721 quit\n" "$ROMS"
+    run clockcard 60 "disk1=clock.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 10 648)690 shot menu.ppm\n$(key $ENTER 700)720 shot off.ppm\n721 quit\n" "$ROMS"
     check_cfg clockcard bmadam.cfg "^clock=0" "Clock Card: off, saved to bmadam.cfg"
     differ clockcard menu off
     run clockcard 60 "disk1=clock.dsk clock=0" "600 text\n601 quit\n" "$ROMS"
@@ -752,7 +830,7 @@ open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
 open(sys.argv[2], 'wb').write(bytes([0x17, 0]) * 64 + bytes(1920))
 PY
     # The menu: Machine (four down), Speech Synthesizer (ten down).
-    run synth 60 "disk1=synth.dsk" "700 text\n$(key $F12 710)$(downs 4 720)$(key $ENTER 750)$(downs 10 760)820 shot menu.ppm\n$(key $ENTER 830)850 shot off.ppm\n851 quit\n" "$OUT/synthroms"
+    run synth 60 "disk1=synth.dsk" "700 text\n$(key $F12 710)$(downs 4 720)$(key $ENTER 750)$(downs 11 760)820 shot menu.ppm\n$(key $ENTER 830)850 shot off.ppm\n851 quit\n" "$OUT/synthroms"
     check_text synth "FE FF FE" "ready, full, ready"
     check_cfg synth bmadam.cfg "^synthesizer=0" "Speech Synthesizer: off, saved to bmadam.cfg"
     differ synth menu off
@@ -760,6 +838,80 @@ PY
     check_text nosynth "FF FF FF" "synthesizer=0: nothing there"
     run mutesynth 60 "disk1=../synth/synth.dsk" "700 text\n701 quit\n" "$ROMS"
     check_text mutesynth "FE FE FE" "without the ROM: always ready"
+    echo "The F18A"
+    # A cartridge that unlocks an F18A, asks which chip there is (status register
+    # 1), has the F18A's own processor write a byte into its memory, and shows
+    # what it found: in 80 columns with an F18A, in 40 without.
+    mkdir -p "$OUT/f18a"
+    python3 - "$OUT/f18a/f18a.rom" <<'PY'
+import sys
+code = bytearray()
+def op(h):
+    code.extend(bytes.fromhex(h))
+def reg(r, v):
+    op('3E%02X D3BF 3E%02X D3BF' % (v, 0x80 | r))
+def vram(a, data):                              # LD A,n; OUT (BEH),A for each
+    op('3E%02X D3BF 3E%02X D3BF' % (a & 255, 0x40 | a >> 8))
+    for b in data:
+        op('3E%02X D3BE' % b)
+op('F3 31FF73')
+reg(1, 0x80)
+reg(57, 0x1C); reg(57, 0x1C)                    # unlocked
+reg(15, 1); op('DBBF 57'); reg(15, 0)           # D: the chip's status 1
+op('AFD3BF 3E40D3BF 210008')                    # clear 2K: the names
+clear = 0x8024 + len(code)
+op('3E20 D3BE 2B 7CB5 C2'); code.extend(clear.to_bytes(2, 'little'))
+op('7A E6F0 FEE0 C2'); jump = len(code); op('0000')
+vram(0x1000, bytes.fromhex('0200 2A00  D800 1100  0340'))   # LI R0,2A00H; MOVB R0,@1100H; IDLE
+reg(54, 0x10); reg(55, 0x00)                    # it runs from 1000H
+reg(0, 0x04); reg(1, 0x50); reg(2, 0); reg(7, 0xF4)
+vram(80 + 65, b'F18A 80 COLUMNS')
+op('AFD3BF 3E11D3BF 00000000 DBBE 57 3EA0D3BF 3E40D3BF 7A D3BE')  # 1100H shown at 160
+op('18FE')
+code[jump:jump + 2] = (0x8024 + len(code)).to_bytes(2, 'little')
+reg(0, 0); reg(1, 0x50); reg(2, 0); reg(7, 0xF4)
+vram(40, b'NO F18A')
+op('18FE')
+head = bytearray(0x24)
+head[0:2] = b'\x55\xAA'                          # no title screen
+head[0x0A:0x0C] = (0x8024).to_bytes(2, 'little')
+head[0x21:0x24] = bytes.fromhex('ED4500')       # the NMI: RETN
+open(sys.argv[1], 'wb').write((head + code).ljust(8192, b'\xFF'))
+PY
+    for m in cv adam; do
+        cv=0; start="100 run ./f18a.rom\n"
+        [ $m = cv ] && cv=1
+        mkdir -p "$OUT/f18a-$m"
+        cp "$OUT/f18a/f18a.rom" "$OUT/f18a-$m/"
+        run f18a-$m 60 "colecovision=$cv video_chip=f18a" "${start}500 text\n501 shot a.ppm\n502 webui capture\n520 capture-result\n530 quit\n" "$ROMS"
+        check_text f18a-$m "^ {65}F18A 80 COLUMNS" "found, and 80 columns ($m)"
+        check_text f18a-$m "^\\*" "its processor ran ($m)"
+        f=$(ls "$OUT/f18a-$m/screencaptures/"*.png 2>/dev/null | head -1)
+        if file "$f" 2>/dev/null | grep -q "568 x 480, 8-bit colormap"; then
+            pass "f18a-$m: a screen capture"
+        else
+            fail f18a-$m "a screen capture"
+        fi
+    done
+    # The menu: Machine (four down), Video Chip (eleven down), the first of two.
+    run nof18a 60 "colecovision=1 cartridge=../f18a/f18a.rom" "400 text\n401 quit\n" "$ROMS"
+    check_text nof18a "NO F18A" "the TMS9928A isn't taken for one"
+    run f18amenu 60 "" "$(key $F12 400)$(downs 4 410)$(key $ENTER 450)$(downs 12 460)$(key $ENTER 570)$(key $DOWN 580)$(key $ENTER 590)1000 shot a.ppm\n1001 text\n1002 quit\n" "$ROMS"
+    check_cfg f18amenu bmadam.cfg "^video_chip=f18a" "Video Chip: F18A, saved to bmadam.cfg"
+    check_log f18amenu "F18A video" "the ADAM starts with it"
+    # The same picture as the TMS9928A's, but for the colours themselves.
+    run f18asame 60 "" "600 shot a.ppm\n601 quit\n" "$ROMS"
+    if python3 - "$OUT/f18asame/a.ppm" "$OUT/f18amenu/a.ppm" <<'PY'
+import sys
+a, b = (open(f, 'rb').read().split(b'\n', 3)[3] for f in sys.argv[1:])
+pairs = {(a[i:i + 3], b[i:i + 3]) for i in range(0, len(a), 3)}
+sys.exit(not (len(a) == len(b) and len(pairs) > 5 and len({x for x, y in pairs}) == len(pairs)))
+PY
+    then
+        pass "f18a: SmartWriter's picture is the same with either chip"
+    else
+        fail f18a "SmartWriter's picture differs"
+    fi
     echo "The Super Action Controller"
     # A disk that starts a program showing the controller ports' bytes (each
     # port with the stick's strobe, then the keypad's) and the key OS 7's
@@ -1044,6 +1196,103 @@ PY
         else
             pass "cpm: SAVE writes to the disk image"
         fi
+    fi
+    echo "The state in a snapshot (snapshot_test.c)"
+    # A machine that goes on from its snapshot must do just what the first one
+    # did, to the last bit: for programs that use each part of it.
+    SNAP="$OUT/snapstate"
+    mkdir -p "$SNAP"
+    rom() {
+        local f
+        for f in "$@"; do [ -f "$ROMS/$f" ] && break; done
+        printf '%s' "$ROMS/$f"
+    }
+    head -c 8192 "$(rom EOS.ROM "eos 6 rev 57 08dd.u22")" > "$SNAP/eos.rom"
+    al2="$(rom al2.bin sp0256-al2.bin)"
+    [ -f "$al2" ] || al2=-
+    # snapstate NAME ARGS: its disk or hard drive is a copy, for it to write to
+    snapstate() {
+        local name=$1
+        shift
+        (cd "$SNAP" && "$HERE/build/snapshot_test" "$(rom OS7.ROM COLECO.ROM os7.u2)" eos.rom \
+            "$(rom WRITER.ROM wp_r80.rom)" "$al2" "$name" "$@" > "$name.txt" 2>&1)
+        if grep -q "runtime error\|AddressSanitizer" "$SNAP/$name.txt" ||
+            ! grep "^PASS" "$SNAP/$name.txt"; then
+            fail snapstate "$name (see out/snapstate/$name.txt)"
+        fi
+    }
+    snapstate smartwriter "type=Hello there"
+    snapstate no-cartridge cv frames=300
+    snapstate f18a f18a "type=Hello there"
+    [ -f "$MEDIA/dk.bin" ] && snapstate donkey-kong cv "cart=$MEDIA/dk.bin"
+    [ -f "$MEDIA/turbo.rom" ] && snapstate turbo cv "cart=$MEDIA/turbo.rom" spin frames=900
+    [ -f "$MEDIA/megacart.rom" ] && snapstate megacart cv "cart=$MEDIA/megacart.rom" frames=900
+    if [ -f "$MEDIA/cpm.dsk" ]; then
+        cp "$MEDIA/cpm.dsk" "$SNAP/cpm.dsk"
+        snapstate cpm-2mb disk=cpm.dsk k=2048 frames=900 "type=dir~stat~"
+    fi
+    if [ -f "$MEDIA/ajmhd.dsk" ]; then
+        cp "$MEDIA/ajmhd.dsk" "$SNAP/ajmhd.dsk"
+        python3 -c "open('$SNAP/hard.hdd', 'wb').truncate(20 * 1024 * 1024)"
+        snapstate hard-drive disk=ajmhd.dsk hard=hard.hdd frames=20 more=900
+    fi
+    if [ -f "$MEDIA/tdos80.dsk" ]; then
+        cp "$MEDIA/tdos80.dsk" "$SNAP/tdos80.dsk"
+        snapstate tdos-80-columns disk=tdos80.dsk orphanware frames=1500 "type=dir~"
+    fi
+    if [ -f "$MEDIA/cpm.dsk" ]; then
+        echo "Snapshots"
+        # CP/M shows its disk's directory, Ctrl+F12 saves a snapshot, and STAT
+        # changes the screen. The menu (Snapshots is seven down) goes back.
+        mkdir -p "$OUT/snap/disks"
+        cp "$MEDIA/cpm.dsk" "$OUT/snap/disks/cpm.dsk"
+        CTRL=0xe0
+        run snap 60 "disk1=./disks/cpm.dsk" "900 type dir\\\\n\n1200 text\n1210 key $CTRL 1\n$(key $F12 1215)1220 key $CTRL 0\n1300 type stat\\\\n\n1700 text\n$(key $F12 1710)$(downs 7 1720)$(key $ENTER 1760)1765 shot menu.ppm\n$(key $DOWN 1770)$(key $ENTER 1780)1900 text\n1910 type era zz\\\\n\n2200 text\n2201 quit\n" "$ROMS"
+        check_log snap "Snapshot saved: .*/snapshots/000001-cpm\.snap" "Ctrl+F12 saves one"
+        check_log snap "went back to a snapshot" "Restore the Latest"
+        screens() { python3 - "$OUT/$1/log.txt" <<'PY'
+import re, sys
+s = re.findall(r'screen:\n(.*?)end of screen', open(sys.argv[1], errors='replace').read(), re.S)
+print(int(len(s) == 4 and s[0] == s[2] != s[1] and s[3] != s[2] and 'ERA ZZ' in s[3].upper()))
+PY
+        }
+        if [ "$(screens snap)" = 1 ]; then
+            pass "snap: the screen is as it was, and CP/M goes on from there"
+        else
+            fail snap "not where it was (see the screens in out/snap/log.txt)"
+        fi
+        # On a card with another machine: it becomes the snapshot's.
+        mkdir -p "$OUT/snapother"
+        cp -R "$OUT/snap/disks" "$OUT/snap/snapshots" "$OUT/snapother/"
+        # A ColecoVision's menu has no disks and no game reset to choose.
+        RESTORE="$(key $F12 100)$(downs 5 110)$(key $ENTER 140)$(key $DOWN 150)$(key $ENTER 160)"
+        run snapother 60 "colecovision=1 video_chip=f18a" "${RESTORE}300 text\n301 quit\n" "$ROMS"
+        check_text snapother "A0>" "a ColecoVision becomes the ADAM it was"
+        check_cfg snapother bmadam.cfg "^disk1=./disks/cpm.dsk" "with its disk"
+        check_cfg snapother bmadam.cfg "^video_chip=tms9928a" "and its settings, kept in bmadam.cfg"
+        # What can't be gone back to leaves the machine alone.
+        for bad in changed nodisk damaged; do
+            mkdir -p "$OUT/snap$bad"
+            cp -R "$OUT/snap/disks" "$OUT/snap/snapshots" "$OUT/snap$bad/"
+        done
+        python3 - "$OUT" <<'PY'
+import sys
+def poke(path, at):
+    b = bytearray(open(path, 'rb').read())
+    b[at] ^= 0x55
+    open(path, 'wb').write(b)
+poke(sys.argv[1] + '/snapchanged/disks/cpm.dsk', 100000)
+poke(sys.argv[1] + '/snapdamaged/snapshots/000001-cpm.snap', 5000)
+PY
+        rm "$OUT/snapnodisk/disks/cpm.dsk"
+        run snapchanged 60 "colecovision=1" "${RESTORE}200 shot ask.ppm\n201 quit\n" "$ROMS"
+        check_log snapchanged "cpm.dsk has changed since" "asks when the disk isn't as it was"
+        check_nolog snapchanged "went back" "and waits for the answer"
+        run snapnodisk 60 "colecovision=1" "${RESTORE}200 quit\n" "$ROMS"
+        check_log snapnodisk "Its disk isn't there: ./disks/cpm.dsk" "says when the disk is gone"
+        check_nolog snapnodisk "went back" "and changes nothing"
+        run snapdamaged 60 "colecovision=1" "${RESTORE}200 quit\n" "$ROMS"
+        check_log snapdamaged "The file is damaged" "a damaged file is refused"
     fi
     if [ -f "$MEDIA/cpm.dsk" ]; then
         echo "FujiNet (Bus over IP): CP/M from a stand-in FujiNet's disk"

@@ -1,6 +1,6 @@
 /*
  * h19.h - the terminal in the ADAM's 80-column units: a Heath H19 (h19.c).
- * No other part of BMAdam is needed for it.
+ * No other part of BMAdam is needed for it, but for snapshot_io.h.
  *
  * This file is part of BMAdam, a bare metal Coleco ADAM emulator for the
  * Raspberry Pi. See LICENSE for licensing details.
@@ -11,6 +11,8 @@
 
 #include <stdint.h>
 
+#include "snapshot_io.h"
+
 #define H19_COLS 80
 #define H19_ROWS 25                     /* the last one is off at first */
 #define H19_W (H19_COLS * 8)
@@ -19,6 +21,8 @@
 /* Switched on. Eve's unit has a blinking block for a cursor, and ESC f and
    ESC g, which switch its monitor between it and the ADAM. */
 void h19_power(int eve);
+/* Its state, for a snapshot (snapshots.c). */
+void h19_state(struct snapshot_io *io);
 /* A byte from the ADAM. */
 void h19_receive(uint8_t c);
 /* The next byte of the terminal's answers (ESC n, ESC Z), or -1. */

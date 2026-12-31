@@ -38,6 +38,7 @@
 #include "profiles.h"
 #include "../update/update.h"
 #include "screen_capture.h"
+#include "snapshots.h"
 #include "web_media.h"
 
 /* ---- Settings ---------------------------------------------------------------- */
@@ -215,6 +216,11 @@ int bmadam_memory_expander(void)
 	return k <= wanted ? k : 64;
 }
 
+int bmadam_f18a(void)
+{
+	return strcmp(bmadam_option("video_chip", "tms9928a"), "f18a") == 0;
+}
+
 static const char *const columns80_values[] = {"none", "orphanware", "eve"};
 
 int bmadam_columns80(void)
@@ -280,8 +286,10 @@ static int start_machine(void)
 	s.fujinet_port = !s.colecovision && bmadam_setting_on("fujinet", FALSE)
 	                 ? host_option_int("fujinet_port", 9997) : 0;
 	s.printer = bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL;
+	s.printer_card = bmadam_setting_on("printer_card", TRUE) ? bmadam_printer_card_data : NULL;
 	s.clock = bmadam_setting_on("clock", TRUE);
 	s.synthesizer = bmadam_setting_on("synthesizer", TRUE);
+	s.f18a = bmadam_f18a();
 	s.columns80 = bmadam_columns80();
 	s.palette = bmadam_palette();
 	s.sound_rate = bmadam_setting_on("sound", TRUE) ? bmadam_sound_rate() : 0;
@@ -306,6 +314,8 @@ static int start_machine(void)
 	}
 	printf("BMAdam: %s%s\n", bmadam_machine_text(),
 	       s.colecovision && s.sgm ? " with the Super Game Module" : "");
+	if (adam_has_f18a())
+		printf("BMAdam: F18A video\n");
 	if (!s.colecovision && s.columns80 != COLUMNS80_NONE)
 		printf("BMAdam: %s 80-column unit\n",
 		       s.columns80 == COLUMNS80_EVE ? "Eve's" : "Orphanware's");
@@ -331,6 +341,8 @@ void bmadam_printer_changed(void)
 {
 	bmadam_printer_finish();
 	adam_set_printer(bmadam_setting_on("printer", TRUE) ? bmadam_printer_data : NULL);
+	adam_set_printer_card(bmadam_setting_on("printer_card", TRUE)
+	                      ? bmadam_printer_card_data : NULL);
 }
 
 /* The other profile's cartridge and media go first: start_machine() puts the
@@ -767,6 +779,7 @@ static void power(int off)
 static void handle_requests(void)
 {
 	bmadam_do_captures();
+	bmadam_do_snapshot();
 	do_media_request();
 	bmadam_do_profile_request(PROFILES_PLAYING);
 	if (request_autostart) {

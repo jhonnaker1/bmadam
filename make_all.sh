@@ -171,7 +171,7 @@ if [ ! -f "$CIRCLE_HOME/Rules.mk" ] || [ ! -f "$SRC_DIR/third_party/adamcore/src
    [ ! -f "$SRC_DIR/third_party/zlib/zlib.h" ]
 then
     echo "Fetching submodules..."
-    git -C "$SRC_DIR" submodule update --init third_party/adamcore third_party/zlib third_party/circle-stdlib
+    git -C "$SRC_DIR" submodule update --init third_party/adamcore third_party/pico9918-core third_party/zlib third_party/circle-stdlib
     git -C "$CIRCLE_STDLIB" submodule update --init libs/circle libs/circle-newlib
     git -C "$CIRCLE_HOME" submodule update --init addon/wlan/hostap
 fi
