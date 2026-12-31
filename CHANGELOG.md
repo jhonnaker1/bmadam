@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 – 2026-12-30
 
 - The ADAM Speech Synthesizer, Eric Pearson's design sold by Lundy
   Electronics, for the ADAM and the ColecoVision (Machine, Speech

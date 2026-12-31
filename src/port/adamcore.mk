@@ -5,7 +5,9 @@
 # is the third_party/adamcore submodule, built as it is. The list is
 # adamcore's own adamcore-sources.cmake, without its POSIX and Windows
 # network code (net_posix.c, net_win32.c): in their place
-# src/port/adamcore_net.c has it use the Pi's network.
+# src/port/adamcore_net.c has it use the Pi's network. Its optional media.c,
+# blank.c and h19.c are left out too: they were made from BMAdam's machine.c,
+# blank_media.c and h19.c, which BMAdam uses.
 #
 # When updating adamcore, check adamcore-sources.cmake for added or removed
 # files (see docs/UPDATING.md).
