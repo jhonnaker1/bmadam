@@ -33,7 +33,8 @@ OBJS := $(addprefix $(OUT)/adamcore/,$(ADAMCORE_SRCS:.c=.o)) $(PICO9918_OBJS) \
         $(OUT)/host_sim.o $(OUT)/live.o
 
 all: $(OUT)/bmadam_sim $(OUT)/drives_test $(OUT)/keymap_test $(OUT)/printer_test \
-     $(OUT)/h19_test $(OUT)/bbs_text_test $(OUT)/snapshot_test
+     $(OUT)/h19_test $(OUT)/bbs_text_test $(OUT)/snapshot_test \
+     $(OUT)/cheats_test
 
 $(OUT)/keymap_test: keymap_test.c $(ROOT)/src/port/keymap.c $(PORT_HEADERS)
 	@mkdir -p $(OUT)
@@ -42,6 +43,10 @@ $(OUT)/keymap_test: keymap_test.c $(ROOT)/src/port/keymap.c $(PORT_HEADERS)
 $(OUT)/bbs_text_test: bbs_text_test.c $(ROOT)/src/port/bbs_text.c $(ROOT)/src/port/bbs_text.h
 	@mkdir -p $(OUT)
 	$(CC) -g -O1 -fsanitize=address,undefined -Wall -o $@ $< $(ROOT)/src/port/bbs_text.c
+
+$(OUT)/cheats_test: cheats_test.c $(ROOT)/src/port/cheats.c $(PORT_HEADERS)
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -std=gnu11 -fsanitize=address,undefined -I $(ROOT)/src/port -Wall -o $@ $<
 
 $(OUT)/h19_test: h19_test.c $(ROOT)/src/port/h19.c $(PORT_HEADERS)
 	@mkdir -p $(OUT)

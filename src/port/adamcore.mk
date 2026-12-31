@@ -39,6 +39,7 @@ ADAMCORE_PORT_SRCS = \
 	adamcore_net.c \
 	audio.c \
 	blank_media.c \
+	cheats.c \
 	core_state.c \
 	f18a.c \
 	bbs_text.c \

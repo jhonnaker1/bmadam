@@ -23,6 +23,8 @@ extern "C" {
 /* The text grid. */
 #define OSD_COLS 40
 #define OSD_ROWS 23
+/* The rows of a menu that are on the screen at once. */
+#define OSD_LIST_ROWS (OSD_ROWS - 4)
 
 /* Keys from osd_read_key(): printable characters are themselves. */
 enum {

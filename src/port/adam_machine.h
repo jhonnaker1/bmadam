@@ -123,6 +123,12 @@ void adam_reset(int game, int power);
 int adam_cartridge_insert(const char *path);
 const char *adam_cartridge_path(void);
 
+/* The ADAM's expansion ROM (.rom, .bin: up to 32K, beginning with 66H 99H, by which the
+   ADAM knows one), or NULL to take it out. Returns 0, or -1 if it can't be read
+   or isn't one. The machine isn't reset. A ColecoVision has no place for it. */
+int adam_expansion_rom_insert(const char *path);
+const char *adam_expansion_rom_path(void);
+
 /* A disk image (.dsk) in drive N (0-3), or a data pack (.ddp) in
    ADAM_TAPE_DRIVE or ADAM_TAPE_DRIVE_2; NULL takes it out. Returns 0, or -1. */
 int adam_media_insert(int drive, const char *path);
@@ -140,6 +146,16 @@ void adam_media_flush(void);
 /* A FujiNet (FujiNet-PC) is connected. */
 int adam_fujinet_connected(void);
 
+/* ---- Cheats (cheats.c) ---- */
+
+/* The byte at a Z80 address of the memory that what runs keeps things in, or -1 if it
+   has none there. A cartridge's is the ColecoVision's 1K, or the Super Game Module's;
+   an ADAM program's is the ADAM's own 64K, whatever is switched in. */
+int adam_memory(unsigned address);
+void adam_set_memory(unsigned address, uint8_t value);
+/* How many times the machine has been switched on or reset: it changes with each. */
+unsigned adam_starts(void);
+
 /* ---- Snapshots (snapshots.c) ---- */
 
 struct snapshot_io;
@@ -148,6 +164,7 @@ void adam_state(struct snapshot_io *io);
 /* A check sum (CRC-32) of the cartridge, and of what is in a drive, as it is now; 0
    without one, or if it can't be read. */
 uint32_t adam_cartridge_sum(void);
+uint32_t adam_expansion_rom_sum(void);
 uint32_t adam_media_sum(int drive);
 
 /* A key on the ADAM's keyboard: its code (the ADAM Technical Reference

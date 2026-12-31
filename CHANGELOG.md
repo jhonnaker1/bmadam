@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0 – 2026-12-31
+
+- Expansion ROMs for the ADAM's second slot (Machine, Expansion ROM), of up to
+  32K: with a hard drive's boot ROM the ADAM starts from its hard drive with no
+  disk in, and SmartBASIC can be in ROM. None comes with BMAdam
+- Cheats (in the menu): endless lives, time or fuel, from RetroArch's cheat files for
+  ColecoVision cartridges (yours, in the card's `cheats` folder; none comes with
+  BMAdam), or found with *Find a Cheat* in any cartridge, disk or data pack: lose a life,
+  say that the number went down, and it finds where the game keeps it
+- The web UI edits the modem's phone book, `phonebook.txt`, with no reboot
+- Snapshots of 0.8.0 and 0.9.0 still open
+- Fixed: the last lines of the help in the *Machine* and *Hand Controllers* menus were
+  off the screen. A menu that is too long, as with a full phonebook, now scrolls to
+  its end
+
 ## 0.9.0 – 2026-12-31
 
 - Coleco's ADAMLink modem (Network, Modem): ADAMLink II and other programs for it

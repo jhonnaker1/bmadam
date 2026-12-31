@@ -67,7 +67,7 @@ you changed and backs up the rest: see [UPDATER.md](UPDATER.md).
 By hand, or from an older version: copy the new release's files over the
 old ones, except for files you have changed: `config.txt` and
 `cmdline.txt` if you edited them. Your settings (`bmadam.cfg`,
-`wpa_supplicant.conf`, `phonebook.txt`), your profiles, snapshots, printouts, ROMs,
+`wpa_supplicant.conf`, `phonebook.txt`), your profiles, snapshots, cheats, printouts, ROMs,
 disk images, data packs, hard drives and cartridges are not in the release zip and
 stay as they are.
 

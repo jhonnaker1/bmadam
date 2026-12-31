@@ -396,7 +396,7 @@ int osd_read_key(void)
 /* ---- Menus ----------------------------------------------------------------------- */
 
 #define LIST_TOP 2
-#define LIST_ROWS (OSD_ROWS - 4)
+#define LIST_ROWS OSD_LIST_ROWS
 
 static int selectable(const struct osd_item *item)
 {
@@ -469,6 +469,16 @@ int osd_menu(const char *title, const struct osd_item *items, int n, int *select
 			top = sel;
 		if (sel >= top + LIST_ROWS)
 			top = sel - LIST_ROWS + 1;
+		/* The text above the first item and below the last one can't be
+		   chosen, so it comes into view with them. */
+		for (i = sel - 1; i >= 0 && !selectable(&items[i]); i--)
+			;
+		if (i < 0 && sel < LIST_ROWS)
+			top = 0;
+		for (i = sel + 1; i < n && !selectable(&items[i]); i++)
+			;
+		if (i == n && top < n - LIST_ROWS)
+			top = sel < n - LIST_ROWS ? sel : n - LIST_ROWS;
 
 		draw_frame(title, "Enter: choose   Esc: back   F12: close");
 		for (i = 0; i < LIST_ROWS && top + i < n; i++)

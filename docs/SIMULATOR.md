@@ -92,6 +92,9 @@ another one takes its state and does the same, and both must end up the same to
 the last bit, for programs that use each part of it. With `cpm.dsk`, snapshots
 are also saved and restored with the keys and the menu.
 
+`cheats_test.c` checks cheat files and the search for a cheat; the menu tests with
+the ROMs use both on a small cartridge the tests make themselves.
+
 Each test runs in its own folder under `tools/hostsim/out/`, which stands
 in for the SD card, with its log (`log.txt`) and screenshots (`.ppm`).
 

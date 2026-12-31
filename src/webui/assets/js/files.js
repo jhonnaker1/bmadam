@@ -31,7 +31,7 @@
 
 import { $, fmtBytes, normPath, parentPath, tableSort } from "./util.js";
 import * as api from "./api.js";
-import { openEditor } from "./editor.js";
+import { needsReboot, openEditor } from "./editor.js";
 import { toggleMenu } from "./menu.js";
 import { canRun } from "./machine.js";
 import { popup } from "./popup-dialog.js";
@@ -392,7 +392,8 @@ async function editFile(path, name) {
   }
   await loadDir(fbPath);
   $("fb-status").textContent =
-    "Saved " + name + ". Changes take effect after the next reboot.";
+    "Saved " + name + (needsReboot(name)
+      ? ". Changes take effect after the next reboot." : ".");
 }
 
 // ---- delete ----

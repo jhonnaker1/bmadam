@@ -66,6 +66,7 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 static adamcore *core;
 static struct adam_settings settings;
 static unsigned frames;
+static unsigned starts;
 static int restored;           /* from a snapshot: FujiNet mustn't start it again */
 
 /* ---- The cartridge ----------------------------------------------------------- */
@@ -161,6 +162,51 @@ int adam_cartridge_insert(const char *path)
 const char *adam_cartridge_path(void)
 {
 	return cart_path;
+}
+
+/* ---- The expansion ROM --------------------------------------------------------- */
+
+static uint8_t expansion[0x8000];
+static uint32_t expansion_size;     /* 0: none */
+static char expansion_path[600];
+
+static void expansion_install(void)
+{
+	if (core != NULL && !settings.colecovision)
+		adamcore_set_expansion_rom(core, expansion, expansion_size);
+}
+
+int adam_expansion_rom_insert(const char *path)
+{
+	static uint8_t data[sizeof expansion + 1];
+	size_t size;
+	FILE *f;
+	if (path == NULL) {
+		expansion_size = 0;
+		expansion_path[0] = '\0';
+		expansion_install();
+		return 0;
+	}
+	f = fopen(path, "rb");
+	if (f == NULL)
+		return -1;
+	size = fread(data, 1, sizeof data, f);
+	fclose(f);
+	if (size < 3 || size > sizeof expansion || data[0] != 0x66 || data[1] != 0x99) {
+		printf("BMAdam: %s isn't an expansion ROM\n", path);
+		return -1;
+	}
+	memcpy(expansion, data, size);
+	expansion_size = (uint32_t) size;
+	snprintf(expansion_path, sizeof expansion_path, "%s", path);
+	printf("BMAdam: expansion ROM %s (%uK)\n", path, (unsigned) (size + 1023) / 1024);
+	expansion_install();
+	return 0;
+}
+
+const char *adam_expansion_rom_path(void)
+{
+	return expansion_path;
 }
 
 /* ---- The drives ------------------------------------------------------------- */
@@ -464,6 +510,7 @@ int adam_start(const struct adam_settings *s)
 		core = NULL;
 	}
 	settings = *s;
+	starts++;
 	memset(&cfg, 0, sizeof cfg);
 	cfg.os7_rom_data = s->os7;
 	cfg.eos_rom_data = s->eos;
@@ -494,6 +541,7 @@ int adam_start(const struct adam_settings *s)
 	for (i = 0; i < ADAM_HARD_DRIVES; i++)
 		hard_drive_connect(i);
 	cart_install();
+	expansion_install();
 	frames = 0;
 	restored = FALSE;
 	return 0;
@@ -723,6 +771,7 @@ void adam_reset(int game, int power)
 		return;
 	}
 	restored = FALSE;
+	starts++;
 	adamcore_request_reset(core, game ? 1 : 0);
 	columns80_wait();
 }
@@ -770,6 +819,41 @@ void adam_spinner(int n, int steps)
 		adamcore_turn_spinner(core, n, steps);
 }
 
+/* ---- Cheats -------------------------------------------------------------------- */
+
+unsigned adam_starts(void)
+{
+	return starts;
+}
+
+/* Whether a cartridge has memory at an address: the console's 1K, once, though it is there
+   eight times over; or what it has switched on of a Super Game Module's. */
+static int cartridge_memory(unsigned a)
+{
+	if (a < 0x2000)
+		return core->cv && core->sgm_bios_off;
+	return core->sgm_ram_en ? a < 0x8000 : a >= 0x7000 && a < 0x7400;
+}
+
+int adam_memory(unsigned address)
+{
+	if (core == NULL || address > 0xffff)
+		return -1;
+	if (!settings.colecovision && !adam_game_mode())
+		return core->ram[address];
+	return cartridge_memory(address) ? adamcore_peek(core, (uint16_t) address) : -1;
+}
+
+void adam_set_memory(unsigned address, uint8_t value)
+{
+	if (adam_memory(address) < 0)
+		return;
+	if (!settings.colecovision && !adam_game_mode())
+		core->ram[address] = value;
+	else
+		adamcore_poke(core, (uint16_t) address, value);
+}
+
 /* ---- Snapshots --------------------------------------------------------------- */
 
 void adam_state(struct snapshot_io *io)
@@ -795,6 +879,11 @@ void adam_state(struct snapshot_io *io)
 uint32_t adam_cartridge_sum(void)
 {
 	return cart != NULL ? (uint32_t) crc32(0, cart, cart_size) : 0;
+}
+
+uint32_t adam_expansion_rom_sum(void)
+{
+	return expansion_size > 0 ? (uint32_t) crc32(0, expansion, expansion_size) : 0;
 }
 
 uint32_t adam_media_sum(int drive)

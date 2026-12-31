@@ -41,7 +41,7 @@ Updating: the web UI's Update page installs a new release's zip, or copy
 the zip here as bmadam-update.zip and start BMAdam.
 
 Made on this card when they are first used: printouts (what the ADAM prints),
-snapshots, screencaptures, harddisks, profiles, and phonebook.txt, the numbers the
+snapshots, screencaptures, harddisks, cheats, profiles, and phonebook.txt, the numbers the
 ADAM's modem can call (F12, Network, Modem).
 
 No need to shut down: just switch it off.

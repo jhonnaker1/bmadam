@@ -29,6 +29,10 @@ Everything else works without it:
 Joe Zbiciak offers al2.bin, by permission of Microchip, which holds its
 copyright: http://spatula-city.org/~im14u2c/sp0256-al2/
 
+An expansion ROM for the ADAM's second slot (a hard drive's boot ROM or
+SmartBASIC in ROM, 32K at most) can have any name ending in .rom or .bin. Put
+it in from the menu: F12, Machine, Expansion ROM.
+
 Only those files are read; the others in the sets (the AdamNet devices'
 processors, "alf" chips) aren't needed.
 

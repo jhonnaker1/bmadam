@@ -66,7 +66,7 @@ Then choose:
   so it isn't offered again.
 
 Your own files (`bmadam.cfg`, `wpa_supplicant.conf`, `phonebook.txt`,
-`profiles/`, ROMs, disk images, data packs, hard drives, cartridges, snapshots,
+`profiles/`, ROMs, disk images, data packs, hard drives, cartridges, snapshots, cheats,
 printouts, screen captures, ...) are
 never touched.
 

@@ -127,6 +127,9 @@ void bmadam_check_usb_sticks(void);
    machine starts it (a game reset). Returns 0, or -1 if it can't be
    read. */
 int bmadam_set_cartridge(const char *path);
+/* The ADAM's expansion ROM, kept in bmadam.cfg; NULL takes it out. The machine is
+   switched off and on. Returns 0, or -1 if it isn't one. */
+int bmadam_set_expansion_rom(const char *path);
 /* A disk in drive N (0-3), or a data pack in ADAM_TAPE_DRIVE or
    ADAM_TAPE_DRIVE_2, kept in
    bmadam.cfg; NULL takes it out. Returns 0, or -1. */

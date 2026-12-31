@@ -322,11 +322,12 @@ boolean IsConfigFile(const char *name) {
   return FALSE;
 }
 
-// bmadam.cfg (the BMAdam menu's settings) is editable
-// too, but (unlike the files above) stays uploadable so a prepared copy can
+// bmadam.cfg (the BMAdam menu's settings) and phonebook.txt (the modem's phone
+// book, src/port/modem.c) are editable too, but (unlike the files above) stay uploadable so a prepared copy can
 // still be dropped on the card.
 boolean IsEditableName(const char *name) {
-  return IsConfigFile(name) || CiEqual(name, "bmadam.cfg");
+  return IsConfigFile(name) || CiEqual(name, "bmadam.cfg") ||
+         CiEqual(name, "phonebook.txt");
 }
 
 // The config files are editable only in the volume root.

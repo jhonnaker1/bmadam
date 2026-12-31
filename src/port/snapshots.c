@@ -18,7 +18,7 @@
  *        32 bits: how many settings (setup_keys[] below), each 16 bits of length
  *          and its text
  *        32 bits each: the check sums of OS 7, EOS, SmartWriter, the cartridge and
- *          what is in each drive (0 for none)
+ *          what is in each drive, and the expansion ROM (0 for none)
  *        adam_state()
  * Anything that changes what is in it needs another VERSION: older ones are refused.
  *
@@ -51,7 +51,8 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif
 
-#define VERSION 3                   /* 2: the modem, 3: the 80-column unit's ANSI */
+#define VERSION 4                   /* 2: the modem, 3: the 80-column unit's ANSI, 4: the
+                                       expansion ROM */
 #define FIRST_VERSION 1             /* that can still be read */
 #define HEADER 20
 #define RAW_MAX (8u << 20)          /* more than any can have */
@@ -61,18 +62,20 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 #define CARTRIDGE 7
 #define FIRST_DRIVE 8
 #define FIRST_HARD (FIRST_DRIVE + ADAM_DRIVES)
-#define SETUP_KEYS (FIRST_HARD + ADAM_HARD_DRIVES)
+#define EXPANSION (FIRST_HARD + ADAM_HARD_DRIVES)      /* from version 4 */
+#define SETUP_KEYS (EXPANSION + 1)
 #define VALUE_SIZE 600
 static const char *const setup_keys[] = {
 	"colecovision", "sgm", "memory_expander", "clock", "synthesizer", "video_chip",
 	"columns80", "cartridge", "disk1", "disk2", "disk3", "disk4", "datapack", "datapack2",
-	"harddisk1", "harddisk2"
+	"harddisk1", "harddisk2", "expansion_rom"
 };
 _Static_assert(sizeof setup_keys / sizeof setup_keys[0] == SETUP_KEYS, "setup_keys");
 
-#define SUMS (4 + ADAM_DRIVES)
+#define SUMS (5 + ADAM_DRIVES)
 #define SUM_CARTRIDGE 3
 #define SUM_DRIVES 4
+#define SUM_EXPANSION (SUM_DRIVES + ADAM_DRIVES)      /* from version 4 */
 
 struct setup {
 	uint32_t n;                 /* of the settings */
@@ -135,6 +138,7 @@ static void settings_now(struct setup *s)
 		snprintf(s->value[FIRST_DRIVE + i], VALUE_SIZE, "%s", adam_media_path(i));
 	for (i = 0; i < ADAM_HARD_DRIVES; i++)
 		snprintf(s->value[FIRST_HARD + i], VALUE_SIZE, "%s", adam_hard_drive_path(i));
+	snprintf(s->value[EXPANSION], VALUE_SIZE, "%s", adam_expansion_rom_path());
 }
 
 /* Goes through S as adam_state() goes through the machine. FALSE if what is loaded
@@ -143,7 +147,7 @@ static int setup_io(struct snapshot_io *io, struct setup *s, uint32_t size)
 {
 	uint32_t i;
 	SNAP(io, s->n);
-	if (s->n != FIRST_DRIVE && s->n != SETUP_KEYS)
+	if (s->n != FIRST_DRIVE && s->n != (io->version >= 4 ? SETUP_KEYS : EXPANSION))
 		return FALSE;
 	for (i = 0; i < s->n; i++) {
 		uint16_t len = (uint16_t) strlen(s->value[i]);
@@ -154,7 +158,11 @@ static int setup_io(struct snapshot_io *io, struct setup *s, uint32_t size)
 		if (io->way == SNAPSHOT_LOAD)
 			s->value[i][len] = '\0';
 	}
-	SNAP_NUMBERS(io, s->sums);
+	for (i = 0; i < (io->version >= 4 ? SUMS : SUM_EXPANSION); i++)
+		SNAP(io, s->sums[i]);
+	/* An older one had no expansion ROM: S, all 0 before, says so. */
+	if (s->n == EXPANSION)
+		s->n = SETUP_KEYS;
 	return TRUE;
 }
 
@@ -188,6 +196,8 @@ static uint8_t *pack(size_t *size)
 	adam_media_flush();
 	for (i = 0; i < ADAM_DRIVES && now.n == SETUP_KEYS; i++)
 		now.sums[SUM_DRIVES + i] = adam_media_sum(i);
+	if (now.n == SETUP_KEYS)
+		now.sums[SUM_EXPANSION] = adam_expansion_rom_sum();
 
 	setup_io(&io, &now, 0);
 	adam_state(&io);
@@ -424,6 +434,19 @@ enum snapshot_answer bmadam_snapshot_open(const char *path, char *why, size_t wh
 	}
 	if (cv)
 		return SNAPSHOT_YES;
+	path = wanted.value[EXPANSION];
+	if (path[0] != '\0') {
+		if (strcmp(path, adam_expansion_rom_path()) == 0)
+			sum = adam_expansion_rom_sum();
+		else if (!file_sum(path, &sum)) {
+			snprintf(why, why_size, "Its expansion ROM isn't there: %s", path);
+			return SNAPSHOT_NO;
+		}
+		if (sum != wanted.sums[SUM_EXPANSION]) {
+			snprintf(why, why_size, "Its expansion ROM is another now: %s", path);
+			return SNAPSHOT_NO;
+		}
+	}
 	adam_media_flush();
 	for (i = 0; i < ADAM_DRIVES; i++) {
 		int in;

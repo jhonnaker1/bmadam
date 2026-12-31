@@ -13,6 +13,7 @@ of seconds and can be switched off at any time.
 [USB sticks](#usb-sticks) ·
 [Profiles](#profiles) ·
 [Snapshots](#snapshots) ·
+[Cheats](#cheats) ·
 [The menu](#the-menu) ·
 [Keyboard](#keyboard) ·
 [Hand controllers](#hand-controllers) (Super Action, mouse and gamepad as a wheel) ·
@@ -41,6 +42,7 @@ of seconds and can be switched off at any time.
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `screencaptures/` | Screen captures (made with the first one)                  |
 | `snapshots/`     | Snapshots (`.snap`; made with the first one)                |
+| `cheats/`        | Cheat files (`.cht`; yours, or made with the first cheat you find) |
 | `printouts/`     | What the ADAM printed (made with the first one)             |
 | `profiles/`      | Profiles (made with the first one)                          |
 | `phonebook.txt`  | The modem's phone book (made with the first number; see [The modem](#the-modem)) |
@@ -90,6 +92,23 @@ disk grows to 990K) and PowerPAINT (up to 512K). Coleco's own CP/M 2.2
 uses 64K of any. 1MB is the most to choose for a RAM disk: with 2MB a CP/M
 tried here got its free space wrong. Choosing another size switches the ADAM
 off and on, so a RAM disk is lost; a computer reset keeps it.
+
+*Expansion ROM* is the ROM in the ADAM's second slot: up to 32K, which the ADAM
+starts by itself when it is switched on, or at a computer reset. *Put In an
+Expansion ROM* offers the files in the card's `roms` folder (`.rom`, `.bin`),
+and switches the ADAM off and on; *Take It Out* does the same without it. None
+comes with BMAdam. Those tried:
+
+- **Hard drive boot ROMs** for the IDE card (MicroFox's 5.0): the ADAM starts from
+  [hard drive](#hard-drives) 1, with no disk in. A disk in drive 1 that starts
+  still comes first
+- **SmartBASIC** 1.0 and 1.1 in ROM: a menu starts it, or goes on to the drives
+- **SmartBASIC with a RAM disk**, which is drive 7. Choose a *Memory Expander* of
+  64K or 256K: with 512K and more these stop, and SmartWriter starts
+- **ADAM's Desk Top**, and Eric Pearson's diagnostics
+
+It isn't for cartridges, which have a slot of their own, and a ColecoVision has no
+place for one.
 
 *Clock Card (Eve SS-CC)* is the clock of Eve Electronics' speech and clock
 card, on by default, for the ADAM programs that look for one. TDOS does: install
@@ -193,8 +212,9 @@ Packs* in the menu has *Hard Drive 1* and *2*, and each has:
 
 Each of them switches the ADAM off and on. A ColecoVision has no hard drives.
 
-The ADAM's ROMs know nothing of hard drives: it always starts from a disk, and
-that disk brings in the hard drive. BMAdam was made to work with AJM Software's
+The ADAM's own ROMs know nothing of hard drives: it starts from a disk, and
+that disk brings in the hard drive, unless a hard drive's boot ROM is in the
+ADAM (Machine, *Expansion ROM*; see [ADAM or ColecoVision](#adam-or-colecovision)). BMAdam was made to work with AJM Software's
 hard disk system for this card, which isn't included. Version 5.0 divides 20 and
 40 MB drives. Version 3.9 only manages 20 MB: its table for 40 MB is wrong. (5.0
 also offers 64 MB, which it can't divide.) Versions for other cards, such as 2.3,
@@ -316,7 +336,7 @@ What is in the machine's memory at that time is lost.
 The ROMs, the cartridge, the disks and the data packs aren't in the snapshot, only
 where they are:
 
-- With another cartridge file or other ROMs there it can't be restored, nor when
+- With another cartridge file, expansion ROM or other ROMs there it can't be restored, nor when
   a disk or data pack is missing. BMAdam says which, and nothing changes
 - **What was saved on a disk isn't undone.** If a disk or data pack has changed
   since the snapshot, BMAdam asks before it goes on: the program still knows the
@@ -329,6 +349,74 @@ What FujiNet is doing isn't in it either: a program that is using it when the
 snapshot is made may have to ask again. A call with the modem has ended: the
 program finds that there is no carrier. A later version of BMAdam may refuse
 snapshots made with this one, so save your work on a disk as well.
+
+## Cheats
+
+A cheat keeps a number in a game's memory as it is: the lives left, the time or the
+fuel. *Cheats* in the menu lists the ones there are for the game that runs. **Enter**
+switches one on or off.
+
+They are all off when BMAdam starts, and off again when another program does. A
+cartridge's stay on through a reset; a disk's or a data pack's don't, as they could
+spoil the program while it loads.
+
+### Cheat files
+
+BMAdam reads RetroArch's cheat files (`.cht`). Its collection has some for about 90
+ColecoVision cartridges:
+[libretro-database, cht, Coleco - ColecoVision](https://github.com/libretro/libretro-database/tree/master/cht/Coleco%20-%20ColecoVision).
+None comes with BMAdam. Copy those you want to the card's `cheats` folder.
+
+A file is found by the game's name, up to the first bracket: `Slither (USA, Europe).cht`
+is for `Slither (1983) (Coleco).rom`. For a cartridge with another name, choose the
+file with *Use a Cheat File...*; it is used until another program runs.
+
+- **They may be for another version of the game**, which the files don't tell. Such a
+  cheat does nothing, or makes the game go wrong: switch it off, and find your own
+- They are for cartridges. The same game on an ADAM disk or data pack keeps its numbers
+  elsewhere
+- Some names say when to switch one off, as at the end of a level. A name too long for
+  the menu is shown whole when you switch it on
+
+### Finding one
+
+This works for cartridges and for games on disks and data packs. For endless lives:
+
+1. In the game, with all your lives, choose *Cheats*, *Find a Cheat*, **Start a Search**.
+   The game goes on
+2. Lose a life. Open the menu, *Cheats*, *Find a Cheat*, and choose **It Went Down by 1**
+3. *Places left* says how many places in memory did that. If there are many, close the
+   menu and do step 2 again. *It Is the Same*, chosen when no life was lost, thins
+   them out too
+4. With eight or fewer left they are listed, with what is in each now. Choose the one
+   that looks like your lives, then the number to keep it at and a name
+
+The cheat is on, and saved in the `cheats` folder as `NAME (BMAdam).cht`. If nothing
+came of it, it was another place: *Delete a Cheat...*, and try the next.
+
+*It Is This Number...* is quicker when the game shows the number: 3 lives, say. Some
+games count from 0, so what they show as 3 can be 2 in memory; going down by 1 finds it
+either way. A number over 255, such as a score, is in more than one place and is hard
+to find like this.
+
+A cheat you found is only there for the same cartridge file or, for the ADAM's programs,
+a disk or data pack with the same name. The search looks in the ADAM's own 64K, not in a
+memory expander.
+
+### Built into the games
+
+Some games have secrets of their own, and need nothing from this menu. These are from
+the [ADAM forum](https://adamarchive.org/smartbasic/forum/viewforumc4f1.html?f=32), and
+were tried in BMAdam. The keys are a PC keyboard's: **F11** first makes it hand
+controller 1 for the first two.
+
+| Game | What to do | What you get |
+|------|------------|--------------|
+| *Hard Hat Mack* (data pack) | Press **#** (**+** on the numeric keypad, a gamepad's R) as soon as your man can move | Endless men. On level 3, don't follow the last block down the hole: you get stuck there |
+| *Donkey Kong Junior*, revisions 13 and 14 | Where it asks for the number of players, hold both fire buttons (**Space** and left **Alt**) and press **1 3 2 1 2 1 2** on the numeric keypad | It shows its revision. The forum has it as the way to the fifth screen |
+| *Jeopardy* | Where it asks "Are you using a question pack?", hold **Ctrl** and press Up, Right, Down, Left | A game about the people who made it |
+
+A game written in SmartBASIC can be stopped with Ctrl+C, and its lines changed.
 
 ## The menu
 
@@ -346,6 +434,7 @@ and the machine stops while it's open. The arrow keys (or the D-pad) move,
 | Profiles      | More than one machine on the card: switch, make, rename and delete (see [Profiles](#profiles)) |
 | Hand Controllers | What hand controllers 1 and 2 are, and the mouse or a gamepad as a spinner |
 | Snapshots     | Save the machine as it is, go back to one, delete one (see [Snapshots](#snapshots)) |
+| Cheats        | Endless lives and the like: switch them on and off, find one (see [Cheats](#cheats)) |
 | Video         | Screen size, frame lock, resolution (Pi 5), CRT effect, smooth scaling, the disk light, the colours |
 | Sound         | Volume, how loud speech is beside the rest, HDMI or the headphone jack |
 | Network       | Ethernet or Wi-Fi, the web UI, the clock, FujiNet, the modem |
@@ -422,7 +511,7 @@ The PC's **numeric keypad** is always hand controller 1's keypad (* and
 
 The PC's keyboard is **hand controller 1** on a ColecoVision, which has
 no keyboard, and on an ADAM running a cartridge (after its game reset);
-otherwise **F11** switches it (or *Machine*, *Keyboard Is Hand Controller
+otherwise **F11** switches it (or *Machine*, *Keyboard Is Controller
 1*). Then the arrow keys move it, **Space** or **Left Ctrl** is the left
 button, **Left Alt** or **Left Shift** the right one, the digits are the
 keypad, **-** its * and **=** its #.
@@ -628,9 +717,8 @@ MADAM7, Kermit-80 and *Modem Chess* are for the same modem.
    back, and *Hangup* is then F2.
 
 The phone book is `phonebook.txt` in the card's top folder, with a line for each
-number (100 at most). It can be changed on a computer too: take the card out, or
-download the file in the web UI's *Files*, change it and upload it again. BMAdam
-reads it at each call, so there is no need to reboot:
+number (100 at most). Once it is there, the web UI can change it (*Files*, *Edit*).
+BMAdam reads it at each call, so there is no need to reboot:
 
 ```
 # number  address:port          name
@@ -726,7 +814,8 @@ The web UI has:
   (one that is in another drive is moved).
   `cmdline.txt`, `config.txt`, `bmadam.cfg` and
   `wpa_supplicant.conf` can be **edited** in the browser; changes take
-  effect after a reboot, and the previous version is kept as `.bak`.
+  effect after a reboot, and the previous version is kept as `.bak`. So can
+  the modem's `phonebook.txt`, which needs no reboot.
 
 Uploads can't overwrite `cmdline.txt`, `config.txt` or `wpa_supplicant.conf`
 (edit them instead), or anything in `firmware`. Everything else, including
@@ -758,6 +847,7 @@ edited from the web UI.
 | `colecovision`      | `0`, `1`                     | `0`      | A ColecoVision instead of an ADAM (Machine) |
 | `sgm`               | `0`, `1`                     | `1`      | The Super Game Module, on an ADAM too (Machine) |
 | `memory_expander`   | `64`, `256`, `512`, `1024`, `2048` | `64` | The ADAM's memory expander, in K (Machine) |
+| `expansion_rom`     | path                         | none     | The ADAM's expansion ROM (Machine) |
 | `clock`             | `0`, `1`                     | `1`      | The ADAM's Eve clock card (Machine) |
 | `synthesizer`       | `0`, `1`                     | `1`      | The ADAM Speech Synthesizer (Machine) |
 | `video_chip`        | `tms9928a`, `f18a`           | `tms9928a` | The video chip (Machine) |

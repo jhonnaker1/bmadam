@@ -32,6 +32,7 @@
 
 #include "../host.h"
 #include "bmadam.h"
+#include "cheats.h"
 #include "osd.h"
 #include "modem.h"
 #include "printer.h"
@@ -280,7 +281,7 @@ static int start_machine(void)
 {
 	struct adam_settings s;
 	struct bmadam_roms roms;
-	const char *missing, *cart;
+	const char *missing, *cart, *expansion;
 	int d;
 	s.colecovision = bmadam_colecovision();
 	missing = bmadam_roms_missing(s.colecovision);
@@ -321,6 +322,10 @@ static int start_machine(void)
 		    && adam_hard_drive_insert(d, path) != 0)
 			printf("BMAdam: %s=%s can't be used\n", hard_drive_settings[d], path);
 	}
+	expansion = bmadam_option("expansion_rom", "");
+	if (!s.colecovision && expansion[0] != '\0' && adam_expansion_rom_path()[0] == '\0'
+	    && adam_expansion_rom_insert(expansion) != 0)
+		printf("BMAdam: expansion_rom=%s can't be used\n", expansion);
 	cart = bmadam_option("cartridge", "");
 	if (cart[0] != '\0' && adam_cartridge_path()[0] == '\0' && adam_cartridge_insert(cart) != 0)
 		printf("BMAdam: cartridge=%s can't be used\n", cart);
@@ -374,6 +379,7 @@ void bmadam_profile_changed(void)
 	for (d = 0; d < ADAM_HARD_DRIVES; d++)
 		adam_hard_drive_insert(d, NULL);
 	adam_cartridge_insert(NULL);
+	adam_expansion_rom_insert(NULL);
 	bmadam_reload_palette();
 	if (start_machine() != 0)
 		osd_notify(error_text);
@@ -413,6 +419,15 @@ int bmadam_set_cartridge(const char *path)
 	/* The cartridge starts: a ColecoVision from power on, an ADAM with
 	   its game reset (the computer reset starts SmartWriter). */
 	adam_reset(TRUE, bmadam_colecovision());
+	return 0;
+}
+
+int bmadam_set_expansion_rom(const char *path)
+{
+	if (adam_expansion_rom_insert(path) != 0)
+		return -1;
+	bmadam_save_setting("expansion_rom", path != NULL ? path : "");
+	bmadam_power_cycle();
 	return 0;
 }
 
@@ -959,6 +974,7 @@ void bmadam_main(void)
 
 		/* A frame: the machine runs until its next vertical retrace. */
 		adam_run_frame();
+		bmadam_cheats_frame();
 		modem_poll();
 		bmadam_sound_frame();
 

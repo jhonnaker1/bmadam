@@ -52,6 +52,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - The ADAM's add-ons: memory expanders up to 2 MB, Eve Electronics' clock
   and speech card, the ADAM Speech Synthesizer (for a ColecoVision too), and
   80 columns with Orphanware's unit or Eve's
+- The ADAM's expansion ROM: a hard drive's boot ROM, which starts the ADAM from its
+  hard drive with no disk in, or SmartBASIC in ROM (yours; none is included)
 - Coleco's ADAMLink modem: ADAMLink II dials a number and is connected to a
   bulletin board on the internet, shown as plain text or, in 80 columns, as it
   was drawn
@@ -63,6 +65,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - Profiles: more than one ADAM or ColecoVision on the card, each with its
   own cartridge, disks and controllers, switched without a reboot
 - Snapshots (Ctrl+F12): save a game or a program where it is, and go on later
+- Cheats: endless lives and the like, from RetroArch's cheat files (none is included)
+  or found in a running game with the menu's own search
 - Screen captures (Shift+F12), saved on the card
 - Updates itself from a release zip, keeping your files
 - No shutdown needed: just switch it off
@@ -180,6 +184,7 @@ src/port/printer.c, paper.c  What the ADAM prints, as text files and pictures
 src/port/modem.c           The modem's calls over the network
 src/port/h19.c             The 80-column unit's terminal
 src/port/snapshots.c       Snapshots
+src/port/cheats.c          Cheats: the files, and the search for one
 src/port/screen.c          The ADAM's picture to the display
 src/port/audio.c           The sound output
 src/port/roms.c            The ROMs on the card

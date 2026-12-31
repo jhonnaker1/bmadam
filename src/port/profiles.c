@@ -177,7 +177,8 @@ static int write_active(const char *id)
 static const char *const keys[] = {
 	"clock", "colecovision", "columns80", "sgm", "synthesizer", "video_chip", "cartridge",
 	"disk1", "disk2", "disk3", "disk4", "datapack",
-	"datapack2", "harddisk1", "harddisk2", "joy1", "joy2", "keyboard_controller", "memory_expander", "mouse",
+	"datapack2", "harddisk1", "harddisk2", "joy1", "joy2", "keyboard_controller", "memory_expander",
+	"expansion_rom", "mouse",
 	"mouse_reverse", "mouse_speed", "pad_speed", "pad_spinner", "palette", "super_action1", "super_action2"
 };
 #define N_KEYS ((int) (sizeof keys / sizeof keys[0]))
@@ -591,7 +592,7 @@ static void add_media(const struct settings *s)
 		{"cartridge", "Cartridge"}, {"disk1", "Drive 1"}, {"disk2", "Drive 2"},
 		{"disk3", "Drive 3"}, {"disk4", "Drive 4"}, {"datapack", "Data Drive 1"},
 		{"datapack2", "Data Drive 2"}, {"harddisk1", "Hard Drive 1"},
-		{"harddisk2", "Hard Drive 2"}
+		{"harddisk2", "Hard Drive 2"}, {"expansion_rom", "Expansion ROM"}
 	};
 	int i, n = 0;
 	for (i = 0; i < (int) (sizeof names / sizeof names[0]); i++) {

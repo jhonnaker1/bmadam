@@ -27,10 +27,15 @@
 #include "osd.h"
 #include "adam_machine.h"
 #include "blank_media.h"
+#include "cheats.h"
 #include "hard_drive_boot.h"
 #include "printer.h"
 #include "profiles.h"
 #include "snapshots.h"
+
+/* For the menus of a fixed length: their help must not end up off the screen. */
+#define FITS_THE_SCREEN(items)                                                                  \
+	_Static_assert(sizeof(items) / sizeof(items[0]) <= OSD_LIST_ROWS, "the menu is too long")
 
 #ifndef BMADAM_VERSION
 #define BMADAM_VERSION "dev"
@@ -468,13 +473,56 @@ static int disks_menu(void)
 	}
 }
 
+/* ---- The expansion ROM ---------------------------------------------------------- */
+
+static const char *const rom_exts[] = {"rom", "bin", NULL};
+static char rom_dir[512];
+
+/* Returns TRUE if one went in or came out: the ADAM was switched off and on. */
+static int expansion_rom_menu(void)
+{
+	enum { E_INSERT, E_REMOVE };
+	int sel = 1;
+	for (;;) {
+		const char *name = adam_expansion_rom_path();
+		struct osd_item items[] = {
+			{"ROM", name[0] ? base_name(name) : "(none)", OSD_ITEM_LABEL, -1},
+			{"Put In an Expansion ROM...", NULL, OSD_ITEM_SUBMENU, E_INSERT},
+			{"Take It Out", NULL, name[0] ? 0 : OSD_ITEM_LABEL, E_REMOVE},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"The ADAM is switched off and on, and", NULL, OSD_ITEM_LABEL, -1},
+			{"starts the ROM: a hard drive's boot", NULL, OSD_ITEM_LABEL, -1},
+			{"ROM or SmartBASIC, say. It isn't a", NULL, OSD_ITEM_LABEL, -1},
+			{"cartridge, and holds 32K at most.", NULL, OSD_ITEM_LABEL, -1},
+		};
+		char path[512];
+		switch (osd_menu("Expansion ROM", items, sizeof items / sizeof items[0], &sel)) {
+		case E_INSERT:
+			if (!browse("Put In an Expansion ROM", rom_dir, sizeof rom_dir, "roms", rom_exts,
+			            path, sizeof path))
+				break;
+			if (bmadam_set_expansion_rom(path) == 0)
+				return TRUE;
+			osd_message("That isn't an expansion ROM (or it can't be read).", TRUE);
+			break;
+		case E_REMOVE:
+			bmadam_set_expansion_rom(NULL);
+			return TRUE;
+		default:
+			return FALSE;
+		}
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
 /* ---- Machine ------------------------------------------------------------------ */
 
 /* Returns TRUE if the machine was reset or started again. */
 static int machine_menu(void)
 {
 	enum { M_COMPUTER, M_GAME, M_POWER, M_KIND, M_SGM, M_MEMORY, M_KEYS, M_PRINTER, M_CARD, M_PAPER,
-	       M_CLOCK, M_SYNTH, M_VIDEO, M_COLUMNS };
+	       M_CLOCK, M_SYNTH, M_VIDEO, M_COLUMNS, M_ROM };
 	static const char *const units[] = {"None", "Orphanware", "Eve VD-MB", NULL};
 	static const char *const chips[] = {"TMS9928A", "F18A", NULL};
 	static const char *const kinds[] = {"Coleco ADAM", "ColecoVision", NULL};
@@ -497,7 +545,10 @@ static int machine_menu(void)
 			{"Super Game Module", NULL, check(setting_on("sgm", TRUE)), M_SGM},
 			{"Memory Expander", cv ? "None" : memories[memory],
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_MEMORY},
-			{"Keyboard Is Hand Controller 1 (F11)", NULL,
+			{"Expansion ROM", cv || !adam_expansion_rom_path()[0] ? "None"
+			 : base_name(adam_expansion_rom_path()),
+			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_ROM},
+			{"Keyboard Is Controller 1 (F11)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
 			{"Printer (Saves to the Card)", !cv && fujinet ? "FujiNet's" : NULL,
 			 cv || fujinet ? OSD_ITEM_LABEL : check(printer), M_PRINTER},
@@ -512,10 +563,10 @@ static int machine_menu(void)
 			{"80-Column Unit", units[cv ? COLUMNS80_NONE : bmadam_columns80()],
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_COLUMNS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
-			{"The ROMs are in the card's roms folder", NULL, OSD_ITEM_LABEL, -1},
-			{"(roms/README.txt), printouts in its", NULL, OSD_ITEM_LABEL, -1},
-			{"printouts folder.", NULL, OSD_ITEM_LABEL, -1},
+			{"The card's roms folder has the ROMs,", NULL, OSD_ITEM_LABEL, -1},
+			{"its printouts folder the printouts.", NULL, OSD_ITEM_LABEL, -1},
 		};
+		FITS_THE_SCREEN(items);
 		int chosen = osd_menu("Machine", items, sizeof items / sizeof items[0], &sel), i;
 		switch (chosen) {
 		case M_COMPUTER:
@@ -550,6 +601,10 @@ static int machine_menu(void)
 				bmadam_restart_machine();
 				return TRUE;
 			}
+			break;
+		case M_ROM:
+			if (expansion_rom_menu())
+				return TRUE;
 			break;
 		case M_KEYS:
 			bmadam_set_keyboard_controller(!bmadam_keyboard_is_controller());
@@ -627,18 +682,17 @@ static void joysticks_menu(void)
 			{"Spinners Turn the Other Way", NULL,
 			 used || pads ? check(bmadam_mouse_reverse()) : OSD_ITEM_LABEL, J_REVERSE},
 			{"", NULL, OSD_ITEM_LABEL, -1},
-			{"Spinners are for games with a wheel", NULL, OSD_ITEM_LABEL, -1},
-			{"or roller: a gamepad's stick turns it.", NULL, OSD_ITEM_LABEL, -1},
+			{"Spinners are for games with a wheel or", NULL, OSD_ITEM_LABEL, -1},
+			{"roller: a gamepad's stick turns it.", NULL, OSD_ITEM_LABEL, -1},
 			{"Gamepads: A and B are the buttons,", NULL, OSD_ITEM_LABEL, -1},
-			{"X and Start keypad 1, Y 2, L *, R #.", NULL, OSD_ITEM_LABEL, -1},
-			{"X and Y are a Super Action", NULL, OSD_ITEM_LABEL, -1},
-			{"Controller's third and fourth.", NULL, OSD_ITEM_LABEL, -1},
-			{"The numeric keypad is controller 1's", NULL, OSD_ITEM_LABEL, -1},
-			{"keypad; with the keyboard as the", NULL, OSD_ITEM_LABEL, -1},
-			{"controller (F11) the arrows move it,", NULL, OSD_ITEM_LABEL, -1},
-			{"Space and Alt are its buttons, Z and", NULL, OSD_ITEM_LABEL, -1},
-			{"X a Super Action Controller's others.", NULL, OSD_ITEM_LABEL, -1},
+			{"X and Start keypad 1, Y 2, L *, R #;", NULL, OSD_ITEM_LABEL, -1},
+			{"X and Y also Super Action's 3 and 4.", NULL, OSD_ITEM_LABEL, -1},
+			{"The numeric keypad is controller 1's.", NULL, OSD_ITEM_LABEL, -1},
+			{"Keyboard as the controller (F11): the", NULL, OSD_ITEM_LABEL, -1},
+			{"arrows, Space and Alt; Z and X are", NULL, OSD_ITEM_LABEL, -1},
+			{"Super Action's other two.", NULL, OSD_ITEM_LABEL, -1},
 		};
+		FITS_THE_SCREEN(items);
 		int chosen = osd_menu("Hand Controllers", items, sizeof items / sizeof items[0], &sel),
 		    i;
 		if (chosen < 0)
@@ -765,6 +819,7 @@ static void video_menu(void)
 			{"If your TV cuts off the edges, make", NULL, OSD_ITEM_LABEL, -1},
 			{"the Screen Size smaller.", NULL, OSD_ITEM_LABEL, -1},
 		};
+		FITS_THE_SCREEN(items);
 		int chosen, i;
 		n_items = sizeof(items) / sizeof(items[0]);
 		if (!host_display_resolution_choice()) {
@@ -856,6 +911,7 @@ static void sound_menu(void)
 			{"Speech Volume", speech_text, OSD_ITEM_SUBMENU, S_SPEECH},
 			{"Output (reboot)", output_names[out_index], OSD_ITEM_SUBMENU, S_OUTPUT},
 		};
+		FITS_THE_SCREEN(items);
 		int chosen, i;
 		if (bmadam_volume() == 0)
 			snprintf(volume, sizeof volume, "Off");
@@ -1240,6 +1296,7 @@ static void network_menu(void)
 				{"Changes apply after a reboot.", NULL, OSD_ITEM_LABEL, -1},
 				{"Reboot Now", NULL, 0, N_REBOOT},
 			};
+			FITS_THE_SCREEN(items);
 			next_clock_check = 0.0;
 			clock_changed();
 			osd_menu_watch(clock_changed);
@@ -1537,12 +1594,210 @@ static int snapshots_menu(void)
 	}
 }
 
+/* ---- Cheats ------------------------------------------------------------------- */
+
+static const char *const cheat_exts[] = {CHEAT_EXT, NULL};
+static char cheat_dir[256];
+
+/* Asks what to keep a place at and what to call that, and makes a cheat of it. */
+static int make_cheat(uint16_t address, int value)
+{
+	char number[8], name[60] = "", why[160], *end;
+	long n;
+	snprintf(number, sizeof number, "%d", value);
+	if (!osd_edit("Keep It At (0 to 255)", number, 4, FALSE))
+		return FALSE;
+	n = strtol(number, &end, 10);
+	if (end == number || *end != '\0' || n < 0 || n > 255) {
+		osd_message("That isn't a number from 0 to 255.", TRUE);
+		return FALSE;
+	}
+	if (!osd_edit("Name (as Infinite Lives)", name, sizeof name, FALSE) || name[0] == '\0')
+		return FALSE;
+	if (!bmadam_cheat_add(name, address, (int) n, why, sizeof why)) {
+		osd_message(why, TRUE);
+		return FALSE;
+	}
+	osd_notify("The cheat is on, and saved");
+	return TRUE;
+}
+
+/* Returns TRUE to go on with the game. */
+static int find_cheat_menu(void)
+{
+	enum { F_START = SEARCH_IS + 1, F_PLACE };
+	enum { SHOWN = 8 };
+	static int sel;
+	for (;;) {
+		int going = bmadam_search_going(), n = 0, i, chosen;
+		int places = going ? bmadam_search_left() : 0;
+		struct osd_item items[24];
+		char left[24], place[SHOWN][16], now[SHOWN][16];
+		uint16_t address[SHOWN];
+		int value[SHOWN];
+		if (!going) {
+			items[n++] = (struct osd_item) {"Start a Search", NULL, 0, F_START};
+			items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"This finds where a game keeps your", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"lives, or any number. Start a search", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"in the game. Lose a life, come back", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"here and choose what the number did.", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"Repeat it until a few places are left.", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			sel = 0;
+		} else {
+			snprintf(left, sizeof left, "%d", places);
+			items[n++] = (struct osd_item) {"Places left", left, OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"It Went Down by 1", NULL, 0, SEARCH_DOWN_1};
+			items[n++] = (struct osd_item) {"It Went Up by 1", NULL, 0, SEARCH_UP_1};
+			items[n++] = (struct osd_item) {"It Went Down", NULL, 0, SEARCH_DOWN};
+			items[n++] = (struct osd_item) {"It Went Up", NULL, 0, SEARCH_UP};
+			items[n++] = (struct osd_item) {"It Is the Same", NULL, 0, SEARCH_SAME};
+			items[n++] = (struct osd_item) {"It Changed", NULL, 0, SEARCH_CHANGED};
+			items[n++] = (struct osd_item) {"It Is This Number...", NULL, OSD_ITEM_SUBMENU,
+			                                SEARCH_IS};
+			items[n++] = (struct osd_item) {"Start Again", NULL, 0, F_START};
+			items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+			if (places == 0)
+				items[n++] = (struct osd_item) {"None fits. Start again.", NULL,
+				                                OSD_ITEM_LABEL, -1};
+			else if (places > SHOWN)
+				items[n++] = (struct osd_item) {"Go on with the game and search again.",
+				                                NULL, OSD_ITEM_LABEL, -1};
+			else
+				items[n++] = (struct osd_item) {"Choose one to make a cheat of it:", NULL,
+				                                OSD_ITEM_LABEL, -1};
+			for (i = 0; places <= SHOWN && i < places; i++) {
+				if (!bmadam_search_place(i, &address[i], &value[i]))
+					break;
+				snprintf(place[i], sizeof place[i], "%04XH", address[i]);
+				snprintf(now[i], sizeof now[i], "now %d", value[i]);
+				items[n++] = (struct osd_item) {place[i], now[i], 0, F_PLACE + i};
+			}
+		}
+		chosen = osd_menu("Find a Cheat", items, n, &sel);
+		if (chosen < 0)
+			return FALSE;
+		if (chosen == F_START) {
+			bmadam_search_start();
+			sel = 1;
+			osd_notify("Search started: play, then F12");
+			return TRUE;
+		} else if (chosen >= F_PLACE) {
+			if (make_cheat(address[chosen - F_PLACE], value[chosen - F_PLACE]))
+				return TRUE;
+		} else if (chosen == SEARCH_IS) {
+			char text[8] = "";
+			if (osd_edit("The Number (0 to 255)", text, 4, FALSE) && text[0] != '\0'
+			    && strspn(text, "0123456789") == strlen(text))
+				bmadam_search(SEARCH_IS, atoi(text));
+		} else {
+			bmadam_search((enum cheat_search) chosen, 0);
+		}
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
+static void delete_cheat(void)
+{
+	static struct osd_item items[CHEATS_MAX];
+	int i, n = 0, sel = 0;
+	for (i = 0; bmadam_cheat(i) != NULL; i++)
+		if (bmadam_cheat_is_own(i))
+			items[n++] = (struct osd_item) {bmadam_cheat(i)->name, NULL, 0, i};
+	i = osd_menu("Delete a Cheat", items, n, &sel);
+	if (i >= 0 && osd_confirm("Delete the Cheat?", bmadam_cheat(i)->name)
+	    && !bmadam_cheat_delete(i))
+		osd_message("Cannot write that to the card.", TRUE);
+}
+
+/* Returns TRUE to go on with the game. */
+static int cheats_menu(void)
+{
+	enum { C_FIND = CHEATS_MAX, C_FILE, C_OFF, C_DELETE };
+	static struct osd_item items[CHEATS_MAX + 16];
+	static int sel;
+	for (;;) {
+		int cheats = bmadam_cheats_load(), on = 0, own = 0, others = 0, n = 0, i, chosen;
+		char path[512], why[160];
+		items[n++] = (struct osd_item) {"For", bmadam_cheats_program(), OSD_ITEM_LABEL, -1};
+		for (i = 0; i < cheats; i++) {
+			const struct cheat *c = bmadam_cheat(i);
+			items[n++] = (struct osd_item) {c->name, NULL, check(c->on), i};
+			on += c->on;
+			if (bmadam_cheat_is_own(i))
+				own++;
+			else
+				others++;
+		}
+		if (cheats == 0)
+			items[n++] = (struct osd_item) {"(no cheats for it yet)", NULL, OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+		items[n++] = (struct osd_item) {"Find a Cheat", NULL, OSD_ITEM_SUBMENU, C_FIND};
+		items[n++] = (struct osd_item) {"Use a Cheat File...", NULL, OSD_ITEM_SUBMENU, C_FILE};
+		items[n++] = (struct osd_item) {"Switch All Off", NULL, on ? 0 : OSD_ITEM_LABEL, C_OFF};
+		items[n++] = (struct osd_item) {"Delete a Cheat...", NULL,
+		                                own ? OSD_ITEM_SUBMENU : OSD_ITEM_LABEL, C_DELETE};
+		items[n++] = (struct osd_item) {"", NULL, OSD_ITEM_LABEL, -1};
+		if (others > 0) {
+			items[n++] = (struct osd_item) {"Files from elsewhere may be for", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"another version of the game. If one", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"does nothing, or harm, switch it off.", NULL,
+			                                OSD_ITEM_LABEL, -1};
+		} else {
+			items[n++] = (struct osd_item) {"RetroArch's cheat files (.cht) go in", NULL,
+			                                OSD_ITEM_LABEL, -1};
+			items[n++] = (struct osd_item) {"the card's cheats folder.", NULL,
+			                                OSD_ITEM_LABEL, -1};
+		}
+		chosen = osd_menu("Cheats", items, n, &sel);
+		switch (chosen) {
+		case C_FIND:
+			if (find_cheat_menu())
+				return TRUE;
+			break;
+		case C_FILE:
+			if (!browse("Use a Cheat File", cheat_dir, sizeof cheat_dir, CHEAT_FOLDER,
+			            cheat_exts, path, sizeof path))
+				break;
+			if (!bmadam_cheats_use_file(path, why, sizeof why))
+				osd_message(why, TRUE);
+			break;
+		case C_OFF:
+			for (i = 0; i < cheats; i++)
+				if (bmadam_cheat(i)->on)
+					bmadam_cheat_set(i, FALSE);
+			break;
+		case C_DELETE:
+			delete_cheat();
+			break;
+		default:
+			if (chosen < 0)
+				return FALSE;
+			bmadam_cheat_set(chosen, !bmadam_cheat(chosen)->on);
+			/* What didn't fit on the line can be how to use it. */
+			if (bmadam_cheat(chosen)->on && strlen(bmadam_cheat(chosen)->name) > 34)
+				osd_message(bmadam_cheat(chosen)->name, TRUE);
+			break;
+		}
+		if (osd_closing())
+			return FALSE;
+	}
+}
+
 /* ---- Main menu ---------------------------------------------------------------- */
 
 void bmadam_menu(void)
 {
 	enum { M_CART, M_DISKS, M_COMPUTER, M_GAME, M_MACHINE, M_PROFILES, M_JOYSTICKS,
-	       M_SNAPSHOTS, M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT, M_REBOOT, M_OFF };
+	       M_SNAPSHOTS, M_CHEATS, M_VIDEO, M_SOUND, M_NETWORK, M_ABOUT, M_REBOOT, M_OFF };
 	static int sel = 0;
 	char title[48], speed[48];
 
@@ -1561,6 +1816,7 @@ void bmadam_menu(void)
 			{"Profiles", bmadam_profile_running()->name, OSD_ITEM_SUBMENU, M_PROFILES},
 			{"Hand Controllers", NULL, OSD_ITEM_SUBMENU, M_JOYSTICKS},
 			{"Snapshots", NULL, OSD_ITEM_SUBMENU, M_SNAPSHOTS},
+			{"Cheats", NULL, OSD_ITEM_SUBMENU, M_CHEATS},
 			{"Video", NULL, OSD_ITEM_SUBMENU, M_VIDEO},
 			{"Sound", NULL, OSD_ITEM_SUBMENU, M_SOUND},
 			{"Network", NULL, OSD_ITEM_SUBMENU, M_NETWORK},
@@ -1571,12 +1827,14 @@ void bmadam_menu(void)
 			{"", NULL, OSD_ITEM_LABEL, -1},
 			{speed, NULL, OSD_ITEM_LABEL, -1},
 		};
+		FITS_THE_SCREEN(items);
 		int chosen, leave = FALSE;
 		snprintf(speed, sizeof speed, "Running at %d%% of the %s's speed.",
 		         bmadam_speed_percent(), cv ? "ColecoVision" : "ADAM");
 		chosen = osd_menu(title, items, sizeof(items) / sizeof(items[0]), &sel);
 
-		if (!running && ((chosen >= M_CART && chosen <= M_GAME) || chosen == M_SNAPSHOTS)) {
+		if (!running && ((chosen >= M_CART && chosen <= M_GAME) || chosen == M_SNAPSHOTS
+		                 || chosen == M_CHEATS)) {
 			osd_message("The machine isn't running: its ROMs aren't on the card.", TRUE);
 			continue;
 		}
@@ -1595,6 +1853,7 @@ void bmadam_menu(void)
 		case M_PROFILES: leave = profiles_menu(); break;
 		case M_JOYSTICKS: joysticks_menu(); break;
 		case M_SNAPSHOTS: leave = snapshots_menu(); break;
+		case M_CHEATS: leave = cheats_menu(); break;
 		case M_VIDEO: video_menu(); break;
 		case M_SOUND: sound_menu(); break;
 		case M_NETWORK: network_menu(); break;

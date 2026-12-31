@@ -201,6 +201,12 @@ mkdir -p "$OUT/printer"
     fail printer "see out/printer/log.txt"
 grep -E "^(PASS|FAIL)" "$OUT/printer/log.txt"
 
+echo "Cheats (cheats_test.c)"
+mkdir -p "$OUT/cheats"
+(cd "$OUT/cheats" && "$HERE/build/cheats_test" > log.txt 2>&1) ||
+    [ -s "$OUT/cheats/log.txt" ] || fail cheats "cheats_test didn't run"
+cat "$OUT/cheats/log.txt"
+FAILED=$((FAILED + $(grep -c "^FAIL" "$OUT/cheats/log.txt")))
 echo "Bulletin boards' screens (bbs_text_test.c)"
 mkdir -p "$OUT/bbs_text"
 "$HERE/build/bbs_text_test" > "$OUT/bbs_text/log.txt" 2>&1 ||
@@ -285,23 +291,23 @@ check_log nodrive "slot 1: empty \(off\)" "the drives are shown as not connected
 check_log nodrive "media result: no drive" "and nothing goes in"
 
 echo "The clock and Sync Time Now in the Network menu"
-# Menu, Network (nine down, past the line), Sync Time Now (eight down).
-BMADAM_IP=192.0.2.1 run clock 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 8 170)210 shot unset.ppm\n$(key $ENTER 220)250 shot syncing.ppm\n350 shot set.ppm\n$(key $ENTER 360)390 shot again.ppm\n490 shot done.ppm\n500 quit\n"
+# Menu, Network (eleven down, past the line), Sync Time Now (eight down).
+BMADAM_IP=192.0.2.1 run clock 60 "" "$(key $F12 100)$(downs 11 110)$(key $ENTER 160)$(downs 8 170)210 shot unset.ppm\n$(key $ENTER 220)250 shot syncing.ppm\n350 shot set.ppm\n$(key $ENTER 360)390 shot again.ppm\n490 shot done.ppm\n500 quit\n"
 check_log clock "clock sync asked for" "Sync Time Now asks for the time"
 differ clock unset syncing
 differ clock syncing set
 differ clock set again
 same clock set done
 check_nolog clock "reboot requested" "nothing else is chosen"
-run clockoff 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 8 170)$(key $ENTER 210)240 shot off.ppm\n250 quit\n"
+run clockoff 60 "" "$(key $F12 100)$(downs 11 110)$(key $ENTER 160)$(downs 8 170)$(key $ENTER 210)240 shot off.ppm\n250 quit\n"
 check_nolog clockoff "clock sync asked for" "not without a network"
 
 echo "Wi-Fi settings changed in the menu keep the Wi-Fi key"
-# Menu, Network (nine down), Wi-Fi Country (four down): GB. wifi NAME PSK WHAT
+# Menu, Network (eleven down), Wi-Fi Country (four down): GB. wifi NAME PSK WHAT
 wifi() {
     mkdir -p "$OUT/$1"
     printf 'country=US\n\nnetwork={\n\tssid="Home"\n\tpsk=%s\n\tkey_mgmt=WPA-PSK\n}\n' "$2" > "$OUT/$1/wpa_supplicant.conf"
-    run "$1" 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 4 170)$(key $ENTER 195)$(key 0x2a 200)$(key 0x2a 205)210 type GB\n$(key $ENTER 230)260 quit\n"
+    run "$1" 60 "" "$(key $F12 100)$(downs 11 110)$(key $ENTER 160)$(downs 4 170)$(key $ENTER 195)$(key 0x2a 200)$(key 0x2a 205)210 type GB\n$(key $ENTER 230)260 quit\n"
     check_cfg "$1" wpa_supplicant.conf "^country=GB" "the country changed"
     if grep -qF "psk=$2" "$OUT/$1/wpa_supplicant.conf"; then
         pass "$1: $3"
@@ -491,8 +497,8 @@ PY
     # With FujiNet the ADAM's printer is FujiNet's, but not this one.
     run parallelfuji 60 "disk1=../parallel/print.dsk fujinet=1 fujinet_port=9961" "700 quit\n" "$ROMS"
     check_cfg parallelfuji printouts/000001-print.txt "^Hello card$" "with FujiNet on too"
-    # The menu: Machine (four down), Parallel Printer Card (eight down).
-    run noparallel 60 "disk1=../parallel/print.dsk" "$(key $F12 20)$(downs 4 30)$(key $ENTER 60)$(downs 8 70)$(key $ENTER 110)$(key $F12 130)800 quit\n" "$ROMS"
+    # The menu: Machine (four down), Parallel Printer Card (nine down).
+    run noparallel 60 "disk1=../parallel/print.dsk" "$(key $F12 20)$(downs 4 30)$(key $ENTER 60)$(downs 9 70)$(key $ENTER 110)$(key $F12 130)800 quit\n" "$ROMS"
     check_cfg noparallel bmadam.cfg "^printer_card=0" "Parallel Printer Card: off, saved to bmadam.cfg"
     if [ -e "$OUT/noparallel/printouts" ]; then
         fail noparallel "printer_card=0 still prints"
@@ -664,8 +670,8 @@ PY
     rm "$OUT/modem/phonebook.txt"
     run modem 60 "disk1=call.dsk" "2000 text\n2001 quit\n" "$ROMS"
     check_log modem "Modem: 5551234 isn't in phonebook.txt" "a number nobody has"
-    # Menu, Network (ten down), Modem (eleven down), Add a Number (two down).
-    run modem 60 "disk1=none" "$(key $F12 300)$(downs 10 310)$(key $ENTER 420)$(downs 11 430)$(key $ENTER 550)560 shot a.ppm\n$(downs 2 570)$(key $ENTER 610)620 type 555-9\n$(key $ENTER 680)700 type bbs.example.com:2323\n$(key $ENTER 850)870 type My Board\n$(key $ENTER 950)$(downs 1 970)$(key $ENTER 990)1010 shot b.ppm\n1011 quit\n" "$ROMS"
+    # Menu, Network (eleven down), Modem (eleven down), Add a Number (two down).
+    run modem 60 "disk1=none" "$(key $F12 300)$(downs 11 310)$(key $ENTER 420)$(downs 11 430)$(key $ENTER 550)560 shot a.ppm\n$(downs 2 570)$(key $ENTER 610)620 type 555-9\n$(key $ENTER 680)700 type bbs.example.com:2323\n$(key $ENTER 850)870 type My Board\n$(key $ENTER 950)$(downs 1 970)$(key $ENTER 990)1010 shot b.ppm\n1011 quit\n" "$ROMS"
     check_cfg modem phonebook.txt "^555-9 bbs.example.com:2323/text My Board$" "a number added in the menu"
     differ modem a b
     unset BMADAM_IP
@@ -726,6 +732,104 @@ PY
     check_cfg expander bmadam.cfg "^memory_expander=256" "Memory Expander: 256K, saved to bmadam.cfg"
     check_text expander "04 00" "the ADAM starts again with it, empty"
     check_text expander "04 5A" "a computer reset keeps what is in it"
+    echo "The expansion ROM"
+    # A ROM of the test's own, 4K, that the ADAM finds by its first two bytes. It
+    # shows a line of text, which it reads from its last copy in the 32K.
+    mkdir -p "$OUT/exprom/roms" "$OUT/exprom/roms/a"
+    python3 - "$OUT/exprom/roms/a/own.rom" <<'PY'
+import sys
+text = b'THE EXPANSION ROM RUNS'
+code = bytes.fromhex('6699 F3 DBBF 3ED0 D3BF 3E81 D3BF 3E00 D3BF 3E82 D3BF 3E00 D3BF 3E40 D3BF'
+                     '210001 06FF 7E D3BE 23 00 00 10F8 18FE').replace(b'\x21\x00\x01\x06\xff',
+                     b'\x21\x00\xf1\x06' + bytes([len(text)]))
+open(sys.argv[1], 'wb').write((code.ljust(0x100, b'\0') + text).ljust(4096, b'\xff'))
+PY
+    run exprom 60 "expansion_rom=./roms/a/own.rom" "300 text\n301 quit\n" "$ROMS"
+    check_text exprom "THE EXPANSION ROM RUNS" "expansion_rom=: the ADAM starts it"
+    run exprom 60 "expansion_rom=./roms/a/own.rom colecovision=1" "300 text\n301 quit\n" "$ROMS"
+    check_nolog exprom "THE EXPANSION ROM RUNS|expansion ROM" "a ColecoVision has none"
+    head -c 32768 /dev/zero > "$OUT/exprom/roms/a/zero.rom"
+    run exprom 60 "expansion_rom=./roms/a/zero.rom" "300 text\n301 quit\n" "$ROMS"
+    check_log exprom "expansion_rom=./roms/a/zero.rom can't be used" "what isn't one is refused"
+    # Menu, Machine (four down), Expansion ROM (six down), Put In, the folder a, own.rom.
+    # A snapshot is saved, then the ROM is taken out again.
+    run exprom 60 "" "$(key $F12 100)$(downs 4 110)$(key $ENTER 150)$(downs 6 160)$(key $ENTER 230)235 shot menu.ppm\n$(key $ENTER 240)245 shot folder.ppm\n$(key $ENTER 250)260 shot files.ppm\n$(key $ENTER 270)600 text\n610 key 0xe0 1\n$(key $F12 615)620 key 0xe0 0\n$(key $F12 700)$(key $ENTER 710)$(downs 6 715)742 shot machine.ppm\n$(key $ENTER 745)748 shot out.ppm\n$(key $DOWN 750)$(key $ENTER 760)1100 text\n1101 quit\n" "$ROMS"
+    check_log exprom "expansion ROM ./roms/a/own.rom \\(4K\\)" "put in from the menu"
+    check_text exprom "THE EXPANSION ROM RUNS" "and started"
+    check_log exprom "Snapshot saved" "a snapshot with it"
+    check_cfg exprom bmadam.cfg "^expansion_rom=$" "Take It Out, saved to bmadam.cfg"
+    # (Snapshots is seven down, Restore the Latest its second.)
+    BACK="$(key $F12 100)$(downs 7 110)$(key $ENTER 190)$(key $DOWN 200)$(key $ENTER 210)"
+    run exprom 60 "" "80 text\n${BACK}400 text\n401 quit\n" "$ROMS"
+    check_log exprom "went back to a snapshot" "the snapshot opens without the ROM in"
+    check_cfg exprom bmadam.cfg "^expansion_rom=./roms/a/own.rom$" "and puts it in"
+    check_text exprom "THE EXPANSION ROM RUNS" "as it was"
+    rm "$OUT/exprom/roms/a/own.rom" "$OUT/exprom/bmadam.cfg"
+    run exprom 60 "" "${BACK}400 quit\n" "$ROMS"
+    check_log exprom "Its expansion ROM isn't there" "or says that the ROM is gone"
+    # SmartWriter's ROM, below the folder in the same list, is no expansion ROM.
+    run exprom 60 "" "$(key $F12 100)$(downs 4 110)$(key $ENTER 150)$(downs 6 160)$(key $ENTER 230)$(key $ENTER 240)$(key $DOWN 250)$(key $ENTER 260)300 shot refused.ppm\n301 quit\n" "$ROMS"
+    check_log exprom "wp_r80.rom isn't an expansion ROM|WRITER.ROM isn't an expansion ROM" "SmartWriter's ROM is refused"
+    echo "Cheats in the menu"
+    # A cartridge of the test's own: it shows LIVES 5, one less with each press of the
+    # fire button, and has a counter that never stands still.
+    mkdir -p "$OUT/cheat/cartridges" "$OUT/cheat/cheats"
+    python3 - "$OUT/cheat/cartridges/Lives(Test).rom" <<'PY'
+import sys
+b = bytearray(0x4000)
+b[0:12] = bytes.fromhex('55AA 0000 0000 0000 0000 2480')
+b[0x21:0x23] = b'\xed\x45'
+text = b'LIVES '
+code = bytes.fromhex('F3 31B973 3E05 328270'
+                     '3E00 D3BF 3E80 D3BF 3E80 D3BF 3E81 D3BF 3E00 D3BF 3E82 D3BF'
+                     '3E00 D3BF 3E40 D3BF 210081 0606 7E D3BE 23 10FA')
+loop = bytes.fromhex('219070 34 3E06 D3BF 3E40 D3BF 3A8270 C630 D3BE D3C0 DBFC E640')
+code += loop + bytes([0x20, 256 - len(loop) - 2])
+tail = bytes.fromhex('218270 35 DBFC E640 28FA')
+code += tail + bytes([0x18, 256 - len(loop) - 2 - len(tail) - 2])
+b[0x24:0x24 + len(code)] = code
+b[0x100:0x106] = text
+open(sys.argv[1], 'wb').write(b)
+PY
+    printf 'cheats = 1\ncheat0_desc = "Lots of Lives (Turn OFF at the end of the level)"\ncheat0_address = "130"\ncheat0_value = "9"\ncheat0_memory_search_size = "2"\ncheat0_address_bit_position = "15"\ncheat0_cheat_type = "1"\ncheat0_handler = "1"\n' > "$OUT/cheat/cheats/Lives (USA, Europe).cht"
+    CART="colecovision=1 cartridge=./cartridges/Lives(Test).rom"
+    FIRE=0x2c
+    CHEATS="$(key $F12 100)$(downs 6 110)$(key $ENTER 145)"
+    # Cheats is six down (a ColecoVision has no disks nor game reset in the menu).
+    run cheat 60 "$CART" "80 text\n$(hold $FIRE 82 90)95 text\n${CHEATS}150 shot menu.ppm\n$(key $ENTER 155)160 shot long.ppm\n$(key $ENTER 165)$(key $F12 175)200 text\n$(hold $FIRE 205 215)230 text\n231 quit\n" "$ROMS"
+    check_text cheat "LIVES 5" "the test's cartridge runs"
+    check_log cheat "cheat on: Lots of Lives .*\(7082H = 9\) for Lives\(Test\)" "a RetroArch file by the game's name"
+    lives() { sed -n "/frame $2: screen:\$/,/end of screen/p" "$OUT/$1/log.txt" | sed -n 's/.*LIVES \(.\).*/\1/p'; }
+    is_lives() {
+        local n; n=$(lives $1 $2)
+        if [ "$n" = "$3" ]; then pass "$1: $4"; else fail "$1" "$4: LIVES $n, not $3, at $2"; fi
+    }
+    is_lives cheat 95 4 "a life is lost without it"
+    is_lives cheat 230 9 "and none with it"
+    # The finder: start (Find a Cheat is two down from the only cheat), lose a life, down
+    # by 1 (it opens there), and what is left is the place.
+    rm "$OUT/cheat/cheats/"*
+    OPEN() { printf '%s' "$(key $F12 $1)$(key $ENTER $(($1 + 10)))$(key $ENTER $(($1 + 20)))"; }
+    run cheat 60 "$CART" "${CHEATS}150 shot none.ppm\n$(key $ENTER 160)165 shot find.ppm\n$(key $ENTER 170)$(hold $FIRE 190 200)$(OPEN 210)240 shot search.ppm\n$(key $ENTER 250)255 shot found.ppm\n$(key $F12 260)$(hold $FIRE 280 290)$(OPEN 300)$(key $ENTER 330)335 shot found2.ppm\n$(downs 8 340)$(key $ENTER 380)385 shot keep.ppm\n$(key 0x2a 390)395 type 7\n$(key $ENTER 405)410 type Seven\n$(key $ENTER 440)460 text\n$(hold $FIRE 470 480)500 text\n501 quit\n" "$ROMS"
+    check_log cheat "cheat on: Seven \(7082H = 7\)" "the finder finds the lives"
+    is_lives cheat 460 7 "and keeps them"
+    is_lives cheat 500 7 "as they were"
+    check_cfg cheat "cheats/Lives(Test) (BMAdam).cht" '^cheat0_address = "130"$' "saved as RetroArch has it"
+    # It is there the next time, off, and goes with the cartridge; not with another version.
+    run cheat 60 "$CART" "${CHEATS}$(key $ENTER 155)$(key $F12 165)200 text\n201 quit\n" "$ROMS"
+    is_lives cheat 200 7 "there the next time"
+    cp "$OUT/cheat/cartridges/Lives(Test).rom" "$OUT/cheat/keep.rom"
+    printf 'x' | dd of="$OUT/cheat/cartridges/Lives(Test).rom" bs=1 seek=12000 conv=notrunc 2>/dev/null
+    run cheat 60 "$CART" "${CHEATS}150 shot other.ppm\n$(key $F12 165)200 text\n201 quit\n" "$ROMS"
+    is_lives cheat 200 5 "not for another version of the cartridge"
+    cp "$OUT/cheat/keep.rom" "$OUT/cheat/cartridges/Lives(Test).rom"
+    # Delete a Cheat (four down): the file goes with its last one.
+    run cheat 60 "$CART" "${CHEATS}$(downs 3 155)$(key $ENTER 175)180 shot delete.ppm\n$(key $ENTER 185)190 shot confirm.ppm\n$(key 0x52 195)$(key $ENTER 200)220 quit\n" "$ROMS"
+    if [ -e "$OUT/cheat/cheats/Lives(Test) (BMAdam).cht" ]; then
+        fail cheat "Delete a Cheat left the file"
+    else
+        pass "cheat: Delete a Cheat"
+    fi
     echo "The 80-column unit"
     # Disks that start a program sending to a serial card's 2651, first at 54H
     # and then at 4CH: some text on line 1 and line 25, and ESC Z, of whose
@@ -814,8 +918,8 @@ PY
     run columns 60 "disk1=orphanware.dsk columns80=orphanware" "$(key $F12 600)$(downs 2 610)$(key $ENTER 640)800 quit\n" "$ROMS"
     # (The unit's view comes back with the menu closed, before the reset.)
     views "568x480 640x500 640x460 640x500 568x480 640x500 " "a reset shows the ADAM's, until the program starts"
-    # Menu, Machine (four down), 80-Column Unit (ten down): Orphanware.
-    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 13 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
+    # Menu, Machine (four down), 80-Column Unit (fourteen down): Orphanware.
+    run columns 60 "disk1=orphanware.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 650)$(downs 14 660)$(key $ENTER 770)775 shot list.ppm\n$(key $DOWN 780)$(key $ENTER 790)$(key $F12 800)810 quit\n" "$ROMS"
     check_cfg columns bmadam.cfg "^columns80=orphanware" "80-Column Unit: Orphanware, saved to bmadam.cfg"
     echo "The clock card"
     # A disk that starts a program showing the 13 digits of the Eve clock as
@@ -864,7 +968,7 @@ PY
     check_text clockcard "905=1922488" "the time a program set, after a computer reset"
     run clockcard 60 "disk1=clock.dsk" "600 text\n601 quit\n" "$ROMS"
     check_text clockcard "0008410106" "without a network: from 2026-01-01"
-    run clockcard 60 "disk1=clock.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 10 648)690 shot menu.ppm\n$(key $ENTER 700)720 shot off.ppm\n721 quit\n" "$ROMS"
+    run clockcard 60 "disk1=clock.dsk" "$(key $F12 600)$(downs 4 610)$(key $ENTER 640)$(downs 11 648)690 shot menu.ppm\n$(key $ENTER 700)720 shot off.ppm\n721 quit\n" "$ROMS"
     check_cfg clockcard bmadam.cfg "^clock=0" "Clock Card: off, saved to bmadam.cfg"
     differ clockcard menu off
     run clockcard 60 "disk1=clock.dsk clock=0" "600 text\n601 quit\n" "$ROMS"
@@ -884,8 +988,8 @@ PY
     head -c 2048 /dev/zero > "$OUT/speechroms/SP0256-AL2.BIN"
     run nospeech 60 "" "60 quit\n" "$OUT/speechroms"
     check_log nospeech "isn't an SP0256-AL2's" "one that isn't its is not"
-    # Menu, Sound (nine down), Speech Volume (one down), one down from 100%.
-    run speechvolume 60 "" "$(key $F12 100)$(downs 9 110)$(key $ENTER 160)$(downs 1 170)$(key $ENTER 180)$(downs 1 190)$(key $ENTER 200)220 quit\n" "$ROMS"
+    # Menu, Sound (ten down), Speech Volume (one down), one down from 100%.
+    run speechvolume 60 "" "$(key $F12 100)$(downs 10 110)$(key $ENTER 160)$(downs 1 170)$(key $ENTER 180)$(downs 1 190)$(key $ENTER 200)220 quit\n" "$ROMS"
     check_cfg speechvolume bmadam.cfg "^speech_volume=75" "Speech Volume: 75%"
     echo "The speech synthesizer"
     # A disk that starts a program showing the ADAM Speech Synthesizer's status
@@ -933,8 +1037,8 @@ assert len(code) <= 512
 open(sys.argv[1], 'wb').write(code.ljust(160 * 1024, b'\0'))
 open(sys.argv[2], 'wb').write(bytes([0x17, 0]) * 64 + bytes(1920))
 PY
-    # The menu: Machine (four down), Speech Synthesizer (ten down).
-    run synth 60 "disk1=synth.dsk" "700 text\n$(key $F12 710)$(downs 4 720)$(key $ENTER 750)$(downs 11 760)820 shot menu.ppm\n$(key $ENTER 830)850 shot off.ppm\n851 quit\n" "$OUT/synthroms"
+    # The menu: Machine (four down), Speech Synthesizer (twelve down).
+    run synth 60 "disk1=synth.dsk" "700 text\n$(key $F12 710)$(downs 4 720)$(key $ENTER 750)$(downs 12 760)820 shot menu.ppm\n$(key $ENTER 830)850 shot off.ppm\n851 quit\n" "$OUT/synthroms"
     check_text synth "FE FF FE" "ready, full, ready"
     check_cfg synth bmadam.cfg "^synthesizer=0" "Speech Synthesizer: off, saved to bmadam.cfg"
     differ synth menu off
@@ -997,10 +1101,10 @@ PY
             fail f18a-$m "a screen capture"
         fi
     done
-    # The menu: Machine (four down), Video Chip (eleven down), the first of two.
+    # The menu: Machine (four down), Video Chip (thirteen down), the first of two.
     run nof18a 60 "colecovision=1 cartridge=../f18a/f18a.rom" "400 text\n401 quit\n" "$ROMS"
     check_text nof18a "NO F18A" "the TMS9928A isn't taken for one"
-    run f18amenu 60 "" "$(key $F12 400)$(downs 4 410)$(key $ENTER 450)$(downs 12 460)$(key $ENTER 570)$(key $DOWN 580)$(key $ENTER 590)1000 shot a.ppm\n1001 text\n1002 quit\n" "$ROMS"
+    run f18amenu 60 "" "$(key $F12 400)$(downs 4 410)$(key $ENTER 450)$(downs 13 460)$(key $ENTER 570)$(key $DOWN 580)$(key $ENTER 590)1000 shot a.ppm\n1001 text\n1002 quit\n" "$ROMS"
     check_cfg f18amenu bmadam.cfg "^video_chip=f18a" "Video Chip: F18A, saved to bmadam.cfg"
     check_log f18amenu "F18A video" "the ADAM starts with it"
     # The same picture as the TMS9928A's, but for the colours themselves.
@@ -1381,6 +1485,12 @@ PY
 import struct, sys, zlib
 b = open(sys.argv[1], 'rb').read()
 state = zlib.decompress(b[20:])[:-24]
+# Nor an expansion ROM: the last setting, and the last check sum.
+at = 4
+for i in range(struct.unpack_from('<I', state)[0] - 1):
+    at += 2 + struct.unpack_from('<H', state, at)[0]
+end = at + 2 + struct.unpack_from('<H', state, at)[0]
+state = struct.pack('<I', 16) + state[4:at] + state[end:end + 40] + state[end + 44:]
 open(sys.argv[1], 'wb').write(b[:8] + struct.pack('<III', 1, len(state), zlib.crc32(state)) + zlib.compress(state))
 PY
         run snapold 60 "colecovision=1 video_chip=f18a" "${RESTORE}300 text\n301 quit\n" "$ROMS"
