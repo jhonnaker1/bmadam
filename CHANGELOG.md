@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- OpenAdam: BMAdam for macOS, Windows and Linux, in a window (`docs/OPENADAM.md`)
+
 ## 0.10.0 – 2026-12-31
 
 - Expansion ROMs for the ADAM's second slot (Machine, Expansion ROM), of up to

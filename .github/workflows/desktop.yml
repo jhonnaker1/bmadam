@@ -1,0 +1,169 @@
+name: Desktop
+
+# The desktop app (src/desktop, on SDL3) for macOS, Windows and Linux.
+# SDL3 is built into each program (OPENADAM_VENDORED_SDL), so nothing else
+# needs installing to run it.
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the submodules
+        shell: bash
+        run: git submodule update --init third_party/adamcore third_party/pico9918-core third_party/zlib
+
+      - name: Build (Apple silicon and Intel)
+        run: |
+          cmake -S src/desktop -B build-desktop -DCMAKE_BUILD_TYPE=Release \
+                -DOPENADAM_VENDORED_SDL=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build-desktop -j4
+
+      - name: Starts (no ROM, no display)
+        run: tools/desktop_smoke.sh build-desktop/OpenAdam.app/Contents/MacOS/OpenAdam
+
+      - name: Package (.dmg)
+        run: |
+          mkdir -p dist/dmg
+          cp -R build-desktop/OpenAdam.app dist/dmg/
+          cp src/desktop/README.txt LICENSE dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname OpenAdam -srcfolder dist/dmg -format UDZO \
+                  dist/OpenAdam-$(cat VERSION)-macos.dmg
+          rm -rf dist/dmg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenAdam-macos
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the submodules
+        shell: bash
+        run: git submodule update --init third_party/adamcore third_party/pico9918-core third_party/zlib
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            zip
+
+      - name: Build
+        run: |
+          cmake -S src/desktop -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DOPENADAM_VENDORED_SDL=ON
+          cmake --build build-desktop
+          strip build-desktop/OpenAdam.exe
+
+      - name: Starts (no ROM, no display)
+        run: tools/desktop_smoke.sh build-desktop/OpenAdam.exe
+
+      - name: Only Windows' own DLLs
+        run: |
+          objdump -p build-desktop/OpenAdam.exe | grep "DLL Name" | sort -u
+          ! objdump -p build-desktop/OpenAdam.exe | grep -i "DLL Name: \(libgcc\|libstdc\|libwinpthread\|SDL3\)"
+
+      - name: Package
+        run: |
+          mkdir -p dist/OpenAdam
+          cp build-desktop/OpenAdam.exe LICENSE dist/OpenAdam/
+          cp src/desktop/README.txt dist/OpenAdam/README.txt
+          (cd dist && zip -r OpenAdam-$(cat ../VERSION)-windows-x64.zip OpenAdam)
+          rm -rf dist/OpenAdam
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenAdam-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  linux:
+    # The oldest Ubuntu GitHub offers: the program then runs on any Linux
+    # with its C library (glibc 2.35) or newer.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the submodules
+        shell: bash
+        run: git submodule update --init third_party/adamcore third_party/pico9918-core third_party/zlib
+
+      # SDL3's build needs the headers of what it can use; at run time it
+      # loads whichever of them the computer has.
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+            wayland-protocols libdecor-0-dev libegl-dev libgl-dev libgles-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev \
+            libdbus-1-dev libibus-1.0-dev
+
+      - name: Build
+        run: |
+          cmake -S src/desktop -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DOPENADAM_VENDORED_SDL=ON
+          cmake --build build-desktop
+          strip build-desktop/OpenAdam
+
+      - name: Starts (no ROM, no display)
+        run: tools/desktop_smoke.sh build-desktop/OpenAdam
+
+      - name: Package
+        run: |
+          mkdir -p dist/OpenAdam
+          cp build-desktop/OpenAdam LICENSE src/desktop/README.txt src/desktop/openadam.desktop dist/OpenAdam/
+          cp src/desktop/icon/openadam.png dist/OpenAdam/
+          tar -C dist -czf dist/OpenAdam-$(cat VERSION)-linux-x64.tar.gz OpenAdam
+          rm -rf dist/OpenAdam
+
+      # One file that runs on most Linux distributions. SDL3 is in the
+      # program; it uses the computer's own X11 or Wayland and sound.
+      - name: AppImage
+        run: |
+          wget -q https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool-x86_64.AppImage" | sha256sum -c
+          chmod +x appimagetool-x86_64.AppImage
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/1024x1024/apps
+          cp build-desktop/OpenAdam AppDir/usr/bin/
+          cp src/desktop/openadam.desktop AppDir/
+          cp src/desktop/openadam.desktop AppDir/usr/share/applications/
+          cp src/desktop/icon/openadam.png AppDir/
+          cp src/desktop/icon/openadam.png AppDir/usr/share/icons/hicolor/1024x1024/apps/
+          ln -s usr/bin/OpenAdam AppDir/AppRun
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool-x86_64.AppImage AppDir \
+                dist/OpenAdam-$(cat VERSION)-x86_64.AppImage
+          rm -rf AppDir
+
+      - name: The AppImage starts (no ROM, no display)
+        run: |
+          cd /tmp && rm -rf squashfs-root
+          "$GITHUB_WORKSPACE"/dist/OpenAdam-*-x86_64.AppImage --appimage-extract > /dev/null
+          "$GITHUB_WORKSPACE"/tools/desktop_smoke.sh /tmp/squashfs-root/AppRun
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenAdam-linux-x64
+          path: dist/
+          if-no-files-found: error

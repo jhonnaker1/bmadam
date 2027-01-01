@@ -159,6 +159,11 @@ page. `--cache DIR` adds a test with two real releases (see the script).
 python3 tools/update/test/run_tests.py
 ```
 
+## OpenAdam, the desktop version
+
+`src/desktop` is BMAdam for macOS, Windows and Linux, with CMake and SDL 3: see
+[OPENADAM.md](OPENADAM.md).
+
 ## The web UI
 
 The web UI's pages are in `src/webui/assets/`. They are compiled into the

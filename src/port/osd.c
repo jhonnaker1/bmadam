@@ -643,7 +643,7 @@ void osd_message(const char *text, int wait)
 	int was_open = is_open;
 	if (!was_open)
 		osd_open();
-	draw_frame("BMAdam", wait ? "Press any key" : NULL);
+	draw_frame(BMADAM_NAME, wait ? "Press any key" : NULL);
 	draw_wrapped(5, OSD_ROWS - 7, text, C_TEXT);
 	if (wait) {
 		osd_read_key();

@@ -34,7 +34,7 @@
 #include "modem.h"
 #include "osd.h"
 
-#ifdef BMADAM_HOST_LIBC     /* as in machine.c */
+#if defined(BMADAM_HOST_LIBC) && !defined(BMADAM_DESKTOP)     /* as in machine.c */
 FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif

@@ -155,6 +155,12 @@ struct bmadam_roms {
 void bmadam_roms_find(struct bmadam_roms *roms);
 /* What is missing, for people ("" when nothing is). */
 const char *bmadam_roms_missing(int colecovision);
+#ifdef BMADAM_DESKTOP
+/* Whether NAME is a ROM's (for unpacking MAME's zips), and looking for them again
+   after more came. */
+int bmadam_rom_known(const char *name);
+void bmadam_roms_search_again(void);
+#endif
 
 /* ---- audio.c ---------------------------------------------------------------- */
 
@@ -171,6 +177,18 @@ void bmadam_set_volume(int volume);
 /* ---- screen.c ---------------------------------------------------------------- */
 
 /* The frame buffer's size. */
+/* The names and words that differ in OpenAdam, the desktop version (src/desktop),
+   whose "card" is a folder. */
+#ifdef BMADAM_DESKTOP
+#define BMADAM_NAME "OpenAdam"
+#define BMADAM_SETTINGS_FILE "openadam.cfg"
+#define BMADAM_CANNOT_WRITE "Cannot write it. Is the disk full?"
+#else
+#define BMADAM_NAME "BMAdam"
+#define BMADAM_SETTINGS_FILE "bmadam.cfg"
+#define BMADAM_CANNOT_WRITE "Cannot write it to the card. Is the card full?"
+#endif
+
 #define BMADAM_FB_W 640
 #define BMADAM_FB_H 500             /* the 80-column unit's picture; others are 480 or less */
 

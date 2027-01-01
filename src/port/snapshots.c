@@ -46,7 +46,7 @@
 #include "snapshot_io.h"
 #include "snapshots.h"
 
-#ifdef BMADAM_HOST_LIBC     /* as in machine.c */
+#if defined(BMADAM_HOST_LIBC) && !defined(BMADAM_DESKTOP)     /* as in machine.c */
 FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif
@@ -238,7 +238,7 @@ int bmadam_snapshot_save(char *name, size_t name_size, char *why, size_t why_siz
 	}
 	bmadam_card_path(folder, sizeof folder, SNAPSHOT_FOLDER, "");
 	folder[strlen(folder) - 1] = '\0';   /* the / at the end */
-	snprintf(why, why_size, "Cannot write it to the card. Is the card full?");
+	snprintf(why, why_size, BMADAM_CANNOT_WRITE);
 	if (mkdir(folder, 0777) != 0 && errno != EEXIST)
 		return FALSE;
 	number = bmadam_next_file_number(folder);
@@ -338,12 +338,12 @@ static int read_file(const char *path, char *why, size_t why_size)
 	size = ftell(f) - HEADER;
 	fseek(f, 0, SEEK_SET);
 	if (size <= 0 || fread(head, 1, HEADER, f) != HEADER || memcmp(head, "BMADAMSN", 8) != 0) {
-		snprintf(why, why_size, "That isn't one of BMAdam's snapshots.");
+		snprintf(why, why_size, "That isn't one of " BMADAM_NAME "'s snapshots.");
 		goto out;
 	}
 	raw_version = get32(head + 8);
 	if (raw_version < FIRST_VERSION || raw_version > VERSION) {
-		snprintf(why, why_size, "It was made by another version of BMAdam, which had "
+		snprintf(why, why_size, "It was made by another version of " BMADAM_NAME ", which had "
 		         "something else in its snapshots.");
 		goto out;
 	}

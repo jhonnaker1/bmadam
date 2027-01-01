@@ -40,7 +40,7 @@
 #define FOLDER "profiles"
 #define ACTIVE_FILE "active.txt"
 #define NAME_FILE "profile.txt"
-#define SETTINGS_FILE "bmadam.cfg"
+#define SETTINGS_FILE BMADAM_SETTINGS_FILE
 
 static struct bmadam_profile running = {PROFILE_MAIN, "Main"};
 static char message[120];
@@ -350,7 +350,7 @@ void bmadam_profiles_start(void)
 
 static int cannot_write(char *why, size_t size)
 {
-	snprintf(why, size, "The SD card can't be written to.");
+	snprintf(why, size, BMADAM_CANNOT_WRITE);
 	return FALSE;
 }
 
@@ -371,7 +371,7 @@ int bmadam_profile_switch(const char *id, char *why, size_t size)
 	if (!read_profile(id, &p))
 		return no_such_profile(why, size);
 	if (!read_settings(id, &s)) {
-		snprintf(why, size, "%s has no settings (bmadam.cfg).", p.name);
+		snprintf(why, size, "%s has no settings (" SETTINGS_FILE ").", p.name);
 		return FALSE;
 	}
 	if (!write_active(id))

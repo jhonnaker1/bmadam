@@ -113,6 +113,9 @@ void bmadam_apply_view(void)
 void bmadam_osd_view(int on)
 {
 	osd_view = on;
+#ifdef BMADAM_DESKTOP
+	host_mouse_for_machine(!on);
+#endif
 	bmadam_apply_view();
 	if (!on)
 		bmadam_screen_copy(TRUE);
@@ -132,6 +135,15 @@ static double adam_rate(void)
 
 static void measure_refresh_rate(void)
 {
+#ifdef BMADAM_DESKTOP
+	/* timing says little in a window: the display is asked */
+	double rate = host_display_rate();
+	if (rate < 20.0)
+		rate = 60.0;
+	if (rate == refresh_rate)
+		return;
+	refresh_rate = rate;
+#else
 	enum { SKIP = 3, COUNT = 20 };
 	double start = 0.0, rate;
 	int i;
@@ -143,6 +155,7 @@ static void measure_refresh_rate(void)
 	rate = COUNT / (host_time() - start);
 	if (rate > 20.0 && rate < 250.0)
 		refresh_rate = rate;
+#endif
 	printf("BMAdam: display refresh rate %.3f Hz\n", refresh_rate);
 }
 
@@ -167,8 +180,16 @@ static void update_sync_mode(void)
 static void match_display_rate(void)
 {
 	double rate = adam_rate();
+#ifdef BMADAM_DESKTOP
+	static double display_rate;     /* the window can go to another display */
+	if (rate == machine_rate && host_display_rate() == display_rate)
+		return;
+	display_rate = host_display_rate();
+	measure_refresh_rate();
+#else
 	if (rate == machine_rate)
 		return;
+#endif
 	machine_rate = rate;
 	if (host_display_match_rate(rate))
 		measure_refresh_rate();
@@ -286,7 +307,11 @@ static int start_machine(void)
 	s.colecovision = bmadam_colecovision();
 	missing = bmadam_roms_missing(s.colecovision);
 	if (missing[0] != '\0') {
+#ifdef BMADAM_DESKTOP
+		snprintf(error_text, sizeof error_text, "%s", missing);
+#else
 		snprintf(error_text, sizeof error_text, "%s (see roms/README.txt)", missing);
+#endif
 		return -1;
 	}
 	bmadam_roms_find(&roms);
@@ -526,11 +551,15 @@ void bmadam_set_disk_activity(int on)
    second. */
 static void sync_files(void)
 {
-	int fd;
 	adam_media_flush();
 	fflush(NULL);
-	for (fd = 3; fd < 30; fd++)
-		fsync(fd);
+#ifndef BMADAM_DESKTOP     /* a computer writes them out by itself */
+	{
+		int fd;
+		for (fd = 3; fd < 30; fd++)
+			fsync(fd);
+	}
+#endif
 }
 
 /* ---- Starting a file ------------------------------------------------------ */
@@ -904,8 +933,13 @@ static void check_fujinet(void)
 static void stopped(const char *why)
 {
 	char text[320];
+#ifdef BMADAM_DESKTOP
+	snprintf(text, sizeof text, "%s.\n\nQuit " BMADAM_NAME " and start it again to choose "
+	         "the ROM files. F12 opens the menu.", why);
+#else
 	snprintf(text, sizeof text, "%s.\n\nCopy the ROM files to the card (with the web UI, or "
 	         "in a computer), then reboot. F12 opens the menu.", why);
+#endif
 	printf("BMAdam: %s\n", why);
 	for (;;) {
 		osd_open();

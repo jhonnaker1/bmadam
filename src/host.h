@@ -230,6 +230,22 @@ int host_log_destination(void);
 /* Changes it at once. Returns 0 if the log file cannot be opened. */
 int host_set_log_destination(int destination);
 
+#ifdef BMADAM_DESKTOP
+/* ---- OpenAdam, the desktop version, only (src/desktop/host_sdl.c) --------- */
+
+/* The computer's own Open dialog, starting in DIR (updated to the chosen file's
+   folder), showing files with one of EXTS (NULL-terminated, lower case, no
+   dot). Returns 1 with the file in PATH, 0 if none was chosen. */
+int host_choose_file(const char *title, char *dir, unsigned dir_size,
+                     const char *const exts[], char *path, unsigned path_size);
+double host_display_rate(void);
+int host_fullscreen(void);
+void host_set_fullscreen(int on);
+/* Whether the machine has the window (not the menu): the mouse, when it is a
+   spinner, is only kept in the window then. */
+void host_mouse_for_machine(int on);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

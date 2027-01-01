@@ -40,7 +40,7 @@
 #include "cheats.h"
 #include "osd.h"
 
-#ifdef BMADAM_HOST_LIBC     /* as in machine.c */
+#if defined(BMADAM_HOST_LIBC) && !defined(BMADAM_DESKTOP)     /* as in machine.c */
 FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif
@@ -396,7 +396,7 @@ int bmadam_cheats_use_file(const char *path, char *why, size_t why_size)
 	}
 	snprintf(why, why_size, "%s", n < 0 ? "It can't be read, or it is for another version."
 	         : unusable > 0 && !program_cart ? "Its cheats are for a cartridge."
-	         : unusable > 0 ? "BMAdam can't use the cheats in it."
+	         : unusable > 0 ? BMADAM_NAME " can't use the cheats in it."
 	         : "Its cheats are there already, or it has none.");
 	return FALSE;
 }
@@ -509,7 +509,7 @@ int bmadam_cheat_add(const char *name, uint16_t address, int value, char *why, s
 	cheats[count++] = c;
 	if (!write_own(file)) {
 		count--;
-		snprintf(why, why_size, "Cannot write it to the card. Is the card full?");
+		snprintf(why, why_size, BMADAM_CANNOT_WRITE);
 		return FALSE;
 	}
 	printf("BMAdam: new cheat in %s\n", files[file].path);

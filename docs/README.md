@@ -10,6 +10,7 @@
 | [UPDATER.md](UPDATER.md) | Updating BMAdam from a release zip |
 | [PI4.md](PI4.md) | The Raspberry Pi 4 B and Pi 400 |
 | [PI5.md](PI5.md) | The Raspberry Pi 5, Pi 500 and Pi 500+ |
+| [OPENADAM.md](OPENADAM.md) | OpenAdam, the desktop version for macOS, Windows and Linux: what differs, its options, building it |
 | [SDCARD_README.txt](SDCARD_README.txt) | The README on the SD card |
 
 ## Building and maintaining

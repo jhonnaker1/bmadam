@@ -111,3 +111,7 @@ The Pi 5's files (`brcmfmac43455-sdio.raspberrypi,5-model-b.*`) are copies of th
 ## Other Third-Party Components
 
 Additional third-party components and supporting materials may be present in the BMAdam source tree. Where such material is accompanied by its own copyright, license, or attribution notices, those notices and terms continue to apply.
+
+## SDL 3 and miniz (OpenAdam only)
+
+OpenAdam's packages have [SDL](https://github.com/libsdl-org/SDL) 3.4.22 by Sam Lantinga and others, under the zlib licence, and [miniz](https://github.com/richgel999/miniz) 3.1.2 by Rich Geldreich and others, under the MIT licence. They are downloaded when it is built, and neither is in BMAdam.

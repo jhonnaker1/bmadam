@@ -58,7 +58,7 @@
 /* On the Pi the kernel is linked with --wrap=fopen (fswrap.c: the USB
    sticks' folders); the PC simulator has no --wrap, so its calls are sent
    there here. */
-#ifdef BMADAM_HOST_LIBC
+#if defined(BMADAM_HOST_LIBC) && !defined(BMADAM_DESKTOP)
 FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif

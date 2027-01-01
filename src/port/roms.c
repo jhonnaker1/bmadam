@@ -72,16 +72,39 @@ static int load_any(const char *const *names, uint8_t *data, unsigned size)
 	return FALSE;
 }
 
+/* What they can be called. */
+static const char *const os7_names[] = {
+	"OS7.ROM", "COLECO.ROM", "BIOS.ROM", "os7.u2", "313_10031-4005_73108a.u2", NULL
+};
+static const char *const eos_names[] = {"EOS.ROM", "eos 6 rev 57 08dd.u22", NULL};
+static const char *const writer_names[] = {"WRITER.ROM", "wp_r80.rom", NULL};
+static const char *const speech_names[] = {
+	"al2.bin", "sp0256-al2.bin", "sp0256a-al2.bin", NULL
+};
+
+#ifdef BMADAM_DESKTOP
+/* Whether NAME is one of them (for unpacking MAME's zips), and looking again
+   after more were copied. */
+int bmadam_rom_known(const char *name)
+{
+	static const char *const *const lists[] = {os7_names, eos_names, writer_names, speech_names};
+	unsigned i;
+	const char *const *n;
+	for (i = 0; i < sizeof lists / sizeof lists[0]; i++)
+		for (n = lists[i]; *n != NULL; n++)
+			if (strcasecmp(*n, name) == 0)
+				return TRUE;
+	return FALSE;
+}
+
+void bmadam_roms_search_again(void)
+{
+	searched = FALSE;
+}
+#endif
+
 void bmadam_roms_find(struct bmadam_roms *roms)
 {
-	static const char *const os7_names[] = {
-		"OS7.ROM", "COLECO.ROM", "BIOS.ROM", "os7.u2", "313_10031-4005_73108a.u2", NULL
-	};
-	static const char *const eos_names[] = {"EOS.ROM", "eos 6 rev 57 08dd.u22", NULL};
-	static const char *const writer_names[] = {"WRITER.ROM", "wp_r80.rom", NULL};
-	static const char *const speech_names[] = {
-		"al2.bin", "sp0256-al2.bin", "sp0256a-al2.bin", NULL
-	};
 	if (!searched) {
 		searched = TRUE;
 		have_os7 = load_any(os7_names, os7, sizeof os7);

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenAdam
+Comment=Coleco ADAM emulator
+Exec=OpenAdam
+Icon=openadam
+Categories=Game;Emulator;

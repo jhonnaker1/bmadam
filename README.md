@@ -12,6 +12,9 @@ for the Commodore 64,
 [BMTI994A](https://github.com/jhonnaker1/bmti994a) for the TI-99/4A and
 [BMTRS80](https://github.com/jhonnaker1/bmtrs80) for the TRS-80.
 
+**OpenAdam** is the same emulator for macOS, Windows and Linux, in a window: see
+[docs/OPENADAM.md](docs/OPENADAM.md).
+
 BMAdam is based on BMTRS80 and BMTI994A, which come from BMAtariST,
 BMApple2 and BMCoco, which is based on
 [BMA800XL](https://github.com/aminch/bma800xl) by Adam Minchinton, which is
@@ -196,6 +199,7 @@ third_party/adamcore       adamcore (submodule)
 third_party/pico9918-core  The F18A (submodule), for src/port/f18a.c
 third_party/circle-stdlib  Circle and newlib (submodule)
 src/av/, src/v3d/, src/kms Shared Pi 4/5 video, GPU and display drivers
+src/desktop/               OpenAdam, for macOS, Windows and Linux (SDL 3)
 tools/hostsim              Runs the emulator port on a PC for testing
 ```
 

@@ -36,3 +36,7 @@ docs/a*/*.md
 # Local launch settings (the app's browser pane)
 .claude/launch.json
 .DS_Store
+
+# OpenAdam, the desktop version (src/desktop)
+build-desktop/
+build-win/

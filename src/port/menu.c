@@ -41,6 +41,21 @@
 #define BMADAM_VERSION "dev"
 #endif
 
+#ifdef BMADAM_DESKTOP
+#define PRINTER_ITEM "Printer (Saves to a File)"
+#define CHEATS_ITEM "OpenAdam's cheats folder."
+#ifdef __APPLE__
+#define FULL_SCREEN_KEY "Cmd+Enter"
+#else
+#define FULL_SCREEN_KEY "Alt+Enter"
+#endif
+#define ROMS_ITEM "OpenAdam's roms folder has the ROMs,"
+#else
+#define PRINTER_ITEM "Printer (Saves to the Card)"
+#define CHEATS_ITEM "the card's cheats folder."
+#define ROMS_ITEM "The card's roms folder has the ROMs,"
+#endif
+
 #define WPA_CONFIG "wpa_supplicant.conf"
 
 /* Something changed that only takes effect after a reboot. */
@@ -55,7 +70,7 @@ static char cart_dir[256], disk_dir[256];
 static void save_setting(const char *name, const char *value)
 {
 	if (!bmadam_option_save(name, value))
-		osd_message("Cannot save bmadam.cfg", TRUE);
+		osd_message("Cannot save " BMADAM_SETTINGS_FILE, TRUE);
 }
 
 static void save_setting_int(const char *name, int value)
@@ -94,7 +109,12 @@ static int browse(const char *title, char *dir_state, size_t dir_size, const cha
 {
 	if (dir_state[0] == '\0')
 		bmadam_card_path(dir_state, dir_size, dir, "");
+#ifdef BMADAM_DESKTOP
+	/* The computer's own file dialog: any folder, any drive. */
+	return host_choose_file(title, dir_state, (unsigned) dir_size, exts, path, (unsigned) size);
+#else
 	return osd_browse(title, dir_state, dir_size, exts, path, size);
+#endif
 }
 
 /* ---- The cartridge ---------------------------------------------------------- */
@@ -237,7 +257,7 @@ static int new_media(int drive)
 	                    sizeof path))
 		return FALSE;
 	if (!write_blank(kinds[chosen], path)) {
-		osd_message("Cannot write it to the card. Is the card full?", TRUE);
+		osd_message(BMADAM_CANNOT_WRITE, TRUE);
 		return FALSE;
 	}
 	printf("BMAdam: new %s: %s\n", kinds[chosen]->label, path);
@@ -380,7 +400,7 @@ static int new_hard_drive(int n)
 	                                  sizeof path))
 		return FALSE;
 	if (!write_blank_drive(path, &drive_sizes[chosen])) {
-		osd_message("Cannot write it to the card. Is the card full?", TRUE);
+		osd_message(BMADAM_CANNOT_WRITE, TRUE);
 		return FALSE;
 	}
 	printf("BMAdam: new hard drive, %s: %s\n", labels[chosen], path);
@@ -550,7 +570,7 @@ static int machine_menu(void)
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_ROM},
 			{"Keyboard Is Controller 1 (F11)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(bmadam_keyboard_is_controller()), M_KEYS},
-			{"Printer (Saves to the Card)", !cv && fujinet ? "FujiNet's" : NULL,
+			{PRINTER_ITEM, !cv && fujinet ? "FujiNet's" : NULL,
 			 cv || fujinet ? OSD_ITEM_LABEL : check(printer), M_PRINTER},
 			{"Parallel Printer Card (Saves Too)", NULL,
 			 cv ? OSD_ITEM_LABEL : check(parallel), M_CARD},
@@ -563,7 +583,7 @@ static int machine_menu(void)
 			{"80-Column Unit", units[cv ? COLUMNS80_NONE : bmadam_columns80()],
 			 cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, M_COLUMNS},
 			{"", NULL, OSD_ITEM_LABEL, -1},
-			{"The card's roms folder has the ROMs,", NULL, OSD_ITEM_LABEL, -1},
+			{ROMS_ITEM, NULL, OSD_ITEM_LABEL, -1},
 			{"its printouts folder the printouts.", NULL, OSD_ITEM_LABEL, -1},
 		};
 		FITS_THE_SCREEN(items);
@@ -738,6 +758,9 @@ static void joysticks_menu(void)
 		for (i = 0; i < JOY_SOURCES; i++)
 			names[i] = bmadam_joystick_source_name(i);
 		names[JOY_SOURCES] = NULL;
+#ifdef BMADAM_DESKTOP
+		names[JOY_GPIO1] = NULL;       /* a computer has none */
+#endif
 		i = osd_choose(chosen ? "Hand Controller 2" : "Hand Controller 1", names,
 		               bmadam_joystick_source(chosen));
 		if (i >= 0)
@@ -749,6 +772,7 @@ static void joysticks_menu(void)
 
 /* ---- Video -------------------------------------------------------------- */
 
+#ifndef BMADAM_DESKTOP
 static const char *vsync_mode(void)
 {
 	const char *mode = host_option("vsync", "auto");
@@ -886,6 +910,50 @@ static void video_menu(void)
 	}
 }
 
+#else /* BMADAM_DESKTOP: a window has no TV to fit, and the Pi's CRT shader isn't there */
+
+static void video_menu(void)
+{
+	enum { V_FULL, V_SMOOTH, V_ACTIVITY, V_PALETTE };
+	int sel = 0;
+	for (;;) {
+		struct osd_item items[] = {
+			{"Full Screen (" FULL_SCREEN_KEY ")", NULL, check(host_fullscreen()), V_FULL},
+			{"Smooth Scaling", NULL, check(setting_on("smooth", FALSE)), V_SMOOTH},
+			{"Show Disk Activity", NULL, check(bmadam_disk_activity()), V_ACTIVITY},
+			{"Colours", bmadam_palette_name(bmadam_palette()), OSD_ITEM_SUBMENU, V_PALETTE},
+		};
+		const char *names[BMADAM_PALETTES + 1];
+		int k;
+		FITS_THE_SCREEN(items);
+		switch (osd_menu("Video", items, sizeof items / sizeof items[0], &sel)) {
+		case V_FULL:
+			host_set_fullscreen(!host_fullscreen());
+			break;
+		case V_SMOOTH:
+			save_setting("smooth", setting_on("smooth", FALSE) ? "0" : "1");
+			break;
+		case V_ACTIVITY:
+			save_setting("disk_activity", bmadam_disk_activity() ? "0" : "1");
+			bmadam_set_disk_activity(!bmadam_disk_activity());
+			break;
+		case V_PALETTE:
+			for (k = 0; k < BMADAM_PALETTES; k++)
+				names[k] = bmadam_palette_name(k);
+			names[BMADAM_PALETTES] = NULL;
+			k = osd_choose("Colours", names, bmadam_palette());
+			if (k >= 0)
+				bmadam_set_palette(k);
+			break;
+		default:
+			return;
+		}
+		if (osd_closing())
+			return;
+	}
+}
+#endif
+
 /* ---- Sound ---------------------------------------------------------------- */
 
 static void sound_menu(void)
@@ -921,7 +989,12 @@ static void sound_menu(void)
 			snprintf(speech_text, sizeof speech_text, "Off");
 		else
 			snprintf(speech_text, sizeof speech_text, "%d%%", spoken);
+#ifdef BMADAM_DESKTOP
+		/* The output is the computer's to choose. */
+		chosen = osd_menu("Sound", items, sizeof(items) / sizeof(items[0]) - 1, &sel);
+#else
 		chosen = osd_menu("Sound", items, sizeof(items) / sizeof(items[0]), &sel);
+#endif
 		if (chosen == S_VOLUME) {
 			i = osd_choose("Volume", volumes, (100 - bmadam_volume() + 5) / 10);
 			if (i >= 0)
@@ -949,6 +1022,7 @@ static void sound_menu(void)
 
 /* ---- Network --------------------------------------------------------------- */
 
+#ifndef BMADAM_DESKTOP       /* the network is the computer's */
 /* The Wi-Fi network: its name, and its password (8 to 63 characters,
    written in quotes) or a key worked out from it (64 hex digits, written
    as they are: wifi_psk_raw), as wpa_supplicant.conf has them. From
@@ -1137,6 +1211,8 @@ static void sync_clock(void)
 	}
 }
 
+#endif /* !BMADAM_DESKTOP */
+
 /* ---- The modem ---- */
 
 /* Asks for a number, an address and a name, and adds them to the phone book. */
@@ -1247,6 +1323,55 @@ static void modem_menu(void)
 	}
 }
 
+#ifdef BMADAM_DESKTOP
+static void network_menu(void)
+{
+	enum { N_FUJINET, N_FUJINET_PORT, N_MODEM };
+	int sel = 0;
+	for (;;) {
+		int fujinet = setting_on("fujinet", FALSE), cv = bmadam_colecovision();
+		char port[8], call[42];
+		snprintf(port, sizeof port, "%d", host_option_int("fujinet_port", 9997));
+		if (adam_settings_now()->modem != NULL)
+			modem_status(call, sizeof call);
+		else
+			snprintf(call, sizeof call, "%s", cv ? "None" : "Off");
+		struct osd_item items[] = {
+			{"FujiNet (FujiNet-PC)", fujinet ? (adam_fujinet_connected() ? "connected"
+			                                    : "waiting") : NULL,
+			 check(fujinet), N_FUJINET},
+			{"FujiNet Port", port, OSD_ITEM_SUBMENU, N_FUJINET_PORT},
+			{"Modem (ADAMLink)", call, cv ? OSD_ITEM_LABEL : OSD_ITEM_SUBMENU, N_MODEM},
+			{"", NULL, OSD_ITEM_LABEL, -1},
+			{"FujiNet-PC has to run on this computer", NULL, OSD_ITEM_LABEL, -1},
+			{"and connect to 127.0.0.1 at that port.", NULL, OSD_ITEM_LABEL, -1},
+		};
+		FITS_THE_SCREEN(items);
+		switch (osd_menu("Network", items, sizeof items / sizeof items[0], &sel)) {
+		case N_FUJINET:
+			save_setting("fujinet", fujinet ? "0" : "1");
+			bmadam_restart_machine();
+			break;
+		case N_FUJINET_PORT:
+			if (osd_edit("FujiNet Port (FujiNet-PC's BoIP port)", port, sizeof port, FALSE)
+			    && atoi(port) > 0 && atoi(port) < 65536
+			    && atoi(port) != host_option_int("fujinet_port", 9997)) {
+				save_setting("fujinet_port", port);
+				if (fujinet)
+					bmadam_restart_machine();
+			}
+			break;
+		case N_MODEM:
+			modem_menu();
+			break;
+		default:
+			return;
+		}
+		if (osd_closing())
+			return;
+	}
+}
+#else
 static void network_menu(void)
 {
 	enum { N_DEVICE, N_SCAN, N_SSID, N_PASSWORD, N_COUNTRY, N_WEBUI, N_PIN, N_TIMEZONE,
@@ -1393,6 +1518,8 @@ static void network_menu(void)
 	}
 }
 
+#endif /* !BMADAM_DESKTOP */
+
 /* ---- Information ----------------------------------------------------------- */
 
 static void about(void)
@@ -1402,10 +1529,15 @@ static void about(void)
 	host_display_size(&w, &h);
 	host_network_status(status, sizeof(status));
 	snprintf(text, sizeof(text),
-	         "BMAdam " BMADAM_VERSION "\n"
+	         BMADAM_NAME " " BMADAM_VERSION "\n"
+#ifdef BMADAM_DESKTOP
+	         "Coleco ADAM emulator for macOS, Windows and Linux: the "
+	         "desktop version of BMAdam.\n\n"
+#else
 	         "Bare metal Coleco ADAM emulator for the Raspberry Pi.\n\n"
-	         "Emulation: adamcore (GPL 3 or later), by Thomas\n"
-	         "Cherryhomes. Based on BMTRS80, BMTI994A, BMAtariST,\n"
+#endif
+	         "Emulation: adamcore (GPL 3 or later), by Thomas "
+	         "Cherryhomes. Based on BMTRS80, BMTI994A, BMAtariST, "
 	         "BMApple2, BMCoco, BMA800XL and BMC64.\n\n"
 	         "Machine: %s\n"
 	         "Speed: %d%% of the real machine's\n"
@@ -1414,7 +1546,7 @@ static void about(void)
 	         bmadam_machine_text(), bmadam_speed_percent(), w, h,
 	         bmadam_refresh_rate(), bmadam_vsync_locked() ? "locked" : "timer paced",
 	         status);
-	osd_info("About BMAdam", text);
+	osd_info("About " BMADAM_NAME, text);
 }
 
 static void offer_reboot(void)
@@ -1713,7 +1845,7 @@ static void delete_cheat(void)
 	i = osd_menu("Delete a Cheat", items, n, &sel);
 	if (i >= 0 && osd_confirm("Delete the Cheat?", bmadam_cheat(i)->name)
 	    && !bmadam_cheat_delete(i))
-		osd_message("Cannot write that to the card.", TRUE);
+		osd_message(BMADAM_CANNOT_WRITE, TRUE);
 }
 
 /* Returns TRUE to go on with the game. */
@@ -1754,7 +1886,7 @@ static int cheats_menu(void)
 		} else {
 			items[n++] = (struct osd_item) {"RetroArch's cheat files (.cht) go in", NULL,
 			                                OSD_ITEM_LABEL, -1};
-			items[n++] = (struct osd_item) {"the card's cheats folder.", NULL,
+			items[n++] = (struct osd_item) {CHEATS_ITEM, NULL,
 			                                OSD_ITEM_LABEL, -1};
 		}
 		chosen = osd_menu("Cheats", items, n, &sel);
@@ -1801,7 +1933,7 @@ void bmadam_menu(void)
 	static int sel = 0;
 	char title[48], speed[48];
 
-	snprintf(title, sizeof(title), "BMAdam %s", BMADAM_VERSION);
+	snprintf(title, sizeof(title), BMADAM_NAME " %s", BMADAM_VERSION);
 	reboot_needed = FALSE;
 	osd_open();
 	for (;;) {
@@ -1828,14 +1960,22 @@ void bmadam_menu(void)
 			{speed, NULL, OSD_ITEM_LABEL, -1},
 		};
 		FITS_THE_SCREEN(items);
+		int n_items = sizeof(items) / sizeof(items[0]);
 		int chosen, leave = FALSE;
+#ifdef BMADAM_DESKTOP
+		/* Quit, for Reboot and Shut Down. */
+		items[n_items - 4] = (struct osd_item) {"Quit", NULL, 0, M_OFF};
+		items[n_items - 3] = items[n_items - 2];
+		items[n_items - 2] = items[n_items - 1];
+		n_items--;
+#endif
 		snprintf(speed, sizeof speed, "Running at %d%% of the %s's speed.",
 		         bmadam_speed_percent(), cv ? "ColecoVision" : "ADAM");
-		chosen = osd_menu(title, items, sizeof(items) / sizeof(items[0]), &sel);
+		chosen = osd_menu(title, items, n_items, &sel);
 
 		if (!running && ((chosen >= M_CART && chosen <= M_GAME) || chosen == M_SNAPSHOTS
 		                 || chosen == M_CHEATS)) {
-			osd_message("The machine isn't running: its ROMs aren't on the card.", TRUE);
+			osd_message("The machine isn't running: it has no ROMs.", TRUE);
 			continue;
 		}
 		switch (chosen) {
@@ -1863,7 +2003,11 @@ void bmadam_menu(void)
 				power(0);
 			break;
 		case M_OFF:
+#ifdef BMADAM_DESKTOP
+			if (osd_confirm("Quit", "Quit OpenAdam?"))
+#else
 			if (osd_confirm("Shut Down", "Shut down? It's then safe to switch off."))
+#endif
 				power(1);
 			break;
 		default:
