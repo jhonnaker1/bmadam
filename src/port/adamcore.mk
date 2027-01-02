@@ -53,7 +53,8 @@ ADAMCORE_PORT_SRCS = \
 	screen.c \
 	screen_capture.c \
 	snapshots.c \
-	statusbar.c
+	statusbar.c \
+	supercart.c
 
 # adamcore's own warnings are left alone (-w).
 ADAMCORE_CFLAGS = -std=gnu11 -w -I $(ADAMCORE)/include -I $(ADAMCORE)/src

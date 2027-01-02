@@ -42,6 +42,7 @@ of seconds and can be switched off at any time.
 | `cartridges/`    | ColecoVision cartridges (`.col`, `.rom`, `.bin`)            |
 | `screencaptures/` | Screen captures (made with the first one)                  |
 | `snapshots/`     | Snapshots (`.snap`; made with the first one)                |
+| `saves/`         | Scores and options that games keep in their cartridge (`.sav`; made with the first one; see [Cartridges](#cartridges)) |
 | `cheats/`        | Cheat files (`.cht`; yours, or made with the first cheat you find) |
 | `printouts/`     | What the ADAM printed (made with the first one)             |
 | `profiles/`      | Profiles (made with the first one)                          |
@@ -269,8 +270,18 @@ heads.
 *Cartridge* in the menu puts a ColecoVision cartridge in the slot and
 starts it (on an ADAM, with the game reset): ROM files (`.col`, `.rom`,
 `.bin`), of up to 32K, or up to 1 MB with MegaCart bank switching, as the
-big homebrew games are. *Take the Cartridge Out* empties the slot and
+big homebrew games are, or on the board of Opcode's Super Game Cartridges
+(see below). *Take the Cartridge Out* empties the slot and
 switches the machine off and on.
+
+Opcode's later games for the Super Game Module, its **Super Game Cartridges**, keep
+their scores and options in the cartridge itself. BMAdam knows such a cartridge by its
+file, with nothing to set, and saves what the game writes in a file of its own in the
+card's `saves` folder, a second or two after the game does. The cartridge's own file is
+never changed. The save stays the cartridge's if you rename that, and is the same in all
+profiles; delete it to start afresh. A snapshot doesn't take scores back. This is made
+from a description of the board and was tried with a test cartridge, not yet with one of
+Opcode's games.
 
 ## USB sticks
 

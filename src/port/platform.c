@@ -41,6 +41,7 @@
 #include "../update/update.h"
 #include "screen_capture.h"
 #include "snapshots.h"
+#include "supercart.h"
 #include "web_media.h"
 
 /* ---- Settings ---------------------------------------------------------------- */
@@ -549,8 +550,10 @@ void bmadam_set_disk_activity(int on)
 /* What the ADAM writes goes straight to the files; the Pi can be switched
    off at any time, so everything is pushed out to the card once a
    second. */
-static void sync_files(void)
+static void sync_files(int now)
 {
+	if (adam_cartridge_save(now) != 0)
+		osd_notify("What the game saved can't be written to the card");
 	adam_media_flush();
 	fflush(NULL);
 #ifndef BMADAM_DESKTOP     /* a computer writes them out by itself */
@@ -828,7 +831,7 @@ static void power(int off)
 {
 	printf("%s\n", off ? "Shutting down" : "Rebooting");
 	bmadam_printer_finish();
-	sync_files();
+	sync_files(TRUE);
 	host_tcp_close_all();
 	if (off)
 		host_power_off();
@@ -883,7 +886,7 @@ void bmadam_idle(void)
 	bmadam_feed_silence();
 	if (now - last_sync_time >= 1.0) {
 		last_sync_time = now;
-		sync_files();
+		sync_files(FALSE);
 		bmadam_check_usb_sticks();
 		publish_media();
 	}
@@ -973,6 +976,11 @@ void bmadam_main(void)
 	}
 	fb_pitch_px = pitch / 2;
 	bmadam_profiles_start();
+	{
+		char folder[256];
+		bmadam_card_path(folder, sizeof folder, "", "saves");
+		supercart_folder(folder);
+	}
 	clear_framebuffer();
 	bmadam_screen_init(fb_pixels, fb_pitch_px);
 	bmadam_apply_view();
@@ -1043,7 +1051,7 @@ void bmadam_main(void)
 			match_display_rate();
 			bmadam_printer_poll();
 			bmadam_log_keys();
-			sync_files();
+			sync_files(FALSE);
 			bmadam_check_usb_sticks();
 			publish_media();
 			show_network_address();

@@ -122,6 +122,8 @@ void adam_reset(int game, int power);
    Returns 0, or -1 if it can't be read. The machine isn't reset. */
 int adam_cartridge_insert(const char *path);
 const char *adam_cartridge_path(void);
+/* Saves what a game has written to its cartridge, if it has (supercart.h). */
+int adam_cartridge_save(int now);
 
 /* The ADAM's expansion ROM (.rom, .bin: up to 32K, beginning with 66H 99H, by which the
    ADAM knows one), or NULL to take it out. Returns 0, or -1 if it can't be read

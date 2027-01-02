@@ -189,6 +189,12 @@ else
     fail drives "see out/drives/log.txt"
 fi
 
+echo "Opcode's cartridge board (supercart_test.c)"
+mkdir -p "$OUT/supercart"
+(cd "$OUT/supercart" && "$HERE/build/supercart_test" > log.txt 2>&1) ||
+    fail supercart "see out/supercart/log.txt"
+grep "^PASS\|^FAIL" "$OUT/supercart/log.txt"
+
 echo "The keyboard's codes (keymap_test.c)"
 mkdir -p "$OUT/keymap"
 "$HERE/build/keymap_test" > "$OUT/keymap/log.txt" 2>&1 ||
@@ -1434,6 +1440,8 @@ PY
     snapstate f18a f18a "type=Hello there"
     [ -f "$MEDIA/dk.bin" ] && snapstate donkey-kong cv "cart=$MEDIA/dk.bin"
     [ -f "$MEDIA/turbo.rom" ] && snapstate turbo cv "cart=$MEDIA/turbo.rom" spin frames=900
+    python3 "$HERE/make_supercart.py" "$SNAP/super.rom"
+    snapstate super-game-cartridge cv cart=super.rom frames=90 more=90
     [ -f "$MEDIA/megacart.rom" ] && snapstate megacart cv "cart=$MEDIA/megacart.rom" frames=900
     if [ -f "$MEDIA/cpm.dsk" ]; then
         cp "$MEDIA/cpm.dsk" "$SNAP/cpm.dsk"
@@ -1478,13 +1486,13 @@ PY
         check_text snapother "A0>" "a ColecoVision becomes the ADAM it was"
         check_cfg snapother bmadam.cfg "^disk1=./disks/cpm.dsk" "with its disk"
         check_cfg snapother bmadam.cfg "^video_chip=tms9928a" "and its settings, kept in bmadam.cfg"
-        # One of 0.7.0's or 0.8.0's, whose machine had no modem.
+        # One of 0.7.0's or 0.8.0's, whose machine had no modem, nor a Super Game Cartridge.
         mkdir -p "$OUT/snapold"
         cp -R "$OUT/snap/disks" "$OUT/snap/snapshots" "$OUT/snapold/"
         python3 - "$OUT/snapold/snapshots/000001-cpm.snap" <<'PY'
 import struct, sys, zlib
 b = open(sys.argv[1], 'rb').read()
-state = zlib.decompress(b[20:])[:-24]
+state = zlib.decompress(b[20:])[:-29]
 # Nor an expansion ROM: the last setting, and the last check sum.
 at = 4
 for i in range(struct.unpack_from('<I', state)[0] - 1):
@@ -1582,6 +1590,32 @@ PY
         check_text tdos80 "^[^ ]+ *\\.COM +[0-9]+k : .* : .* : " "DIR's four columns"
         check_text tdos80 "I  COPY +II REN +III DEL" "the SmartKeys on line 25"
     fi
+    echo "A Super Game Cartridge (make_supercart.py)"
+    # It counts its starts in its own flash chip: a second by a reset, a third
+    # after the Pi was switched off and on, when it has another name.
+    for m in cv adam; do
+        mkdir -p "$OUT/super-$m/cartridges"
+        python3 "$HERE/make_supercart.py" "$OUT/super-$m/cartridges/super.rom"
+        cp "$OUT/super-$m/cartridges/super.rom" "$OUT/super-$m/before.rom"
+        cv=0 again="$(key $F12 400)$(downs 3 410)$(key $ENTER 440)"
+        [ $m = cv ] && cv=1 again="$(key $F12 400)$(downs 1 410)$(key $ENTER 440)"
+        run super-$m 60 "colecovision=$cv" "100 run ./cartridges/super.rom\n350 text\n${again}800 text\n801 quit\n" "$ROMS"
+        check_log super-$m "128K, Super Game Cartridge\\)" "known from a MegaCart ($m)"
+        check_text super-$m "^BANKS OK" "every bank is where it should be"
+        check_nolog super-$m "^BANKS WRONG" "nor is any after a reset"
+        check_text super-$m "^START 1" "it writes to its chip"
+        check_text super-$m "^START 2" "and starts again after a reset"
+        mv "$OUT/super-$m/cartridges/super.rom" "$OUT/super-$m/cartridges/renamed.rom"
+        cp "$OUT/super-$m/log.txt" "$OUT/super-$m/first.txt"
+        run super-$m 60 "colecovision=$cv cartridge=" "100 run ./cartridges/renamed.rom\n350 text\n351 quit\n" "$ROMS"
+        check_text super-$m "^START 3" "what it saved is there the next time"
+        check_nolog super-$m "^BANKS WRONG" "with every bank in its place"
+        if cmp -s "$OUT/super-$m/before.rom" "$OUT/super-$m/cartridges/renamed.rom"; then
+            pass "super-$m: the cartridge's own file is as it was"
+        else
+            fail super-$m "the cartridge's own file was changed"
+        fi
+    done
     if [ -f "$MEDIA/megacart.rom" ]; then
         echo "A MegaCart"
         mkdir -p "$OUT/megacart/cartridges"

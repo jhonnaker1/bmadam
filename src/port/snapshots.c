@@ -51,8 +51,8 @@ FILE *__wrap_fopen(const char *path, const char *mode);
 #define fopen __wrap_fopen
 #endif
 
-#define VERSION 4                   /* 2: the modem, 3: the 80-column unit's ANSI, 4: the
-                                       expansion ROM */
+#define VERSION 5                   /* 2: the modem, 3: the 80-column unit's ANSI, 4: the
+                                       expansion ROM, 5: Super Game Cartridges */
 #define FIRST_VERSION 1             /* that can still be read */
 #define HEADER 20
 #define RAW_MAX (8u << 20)          /* more than any can have */

@@ -235,6 +235,7 @@ release), and boot.
 | `src/port/profiles.c`        | Profiles: more than one machine on the card |
 | `src/port/screen_capture.c`  | Screen captures                             |
 | `src/port/snapshots.c`, `core_state.c`, `snapshot_io.h` | Snapshots: the file and going back to one; adamcore's state in it; how the parts are written |
+| `src/port/supercart.c`       | Opcode's Super Game Cartridge: its banks, its flash chip and the file of what a game saves |
 | `src/port/cheats.c`          | Cheats: RetroArch's files, and the search for one |
 | `src/port/web_media.h`       | The web UI's drives and cartridge slot (in `platform.c`) |
 | `src/update/`                | The BMAdam Updater (from BMC64, through BMA800XL, BMAmiga, BMTRS80 and BMTI994A) |
@@ -254,7 +255,7 @@ release), and boot.
 | `src/kms/common/`            | Shared Pi 4/5 filter kernels and mode calculations |
 | `src/kms/pi4/`               | Pi 4 direct display driver and PHY          |
 | `src/kms/pi5/`               | Pi 5 direct display driver and PHY          |
-| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page, `cheats_test.c` cheat files and the search, `h19_test.c` the 80-column terminal, `bbs_text_test.c` boards' screens, `keymap_test.c` the keyboard, `snapshot_test.c` snapshots |
+| `tools/hostsim`              | PC test harness; `drives_test.c` tests the disk images and data packs, `printer_test.c` the printer's page, `cheats_test.c` cheat files and the search, `supercart_test.c` Opcode's cartridge board (and `make_supercart.py` makes a cartridge on it), `h19_test.c` the 80-column terminal, `bbs_text_test.c` boards' screens, `keymap_test.c` the keyboard, `snapshot_test.c` snapshots |
 | `tools/cardcache`            | PC test of the SD card and USB stick cache  |
 | `tools/update`               | The updater's release tools and PC tests    |
 | `release/`                   | The updater's history of every release's files |

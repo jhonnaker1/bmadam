@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 – 2027-01-02
 
 - OpenAdam: BMAdam for macOS, Windows and Linux, in a window (`docs/OPENADAM.md`)
+- Opcode's Super Game Cartridges, the board of its later games for the Super Game
+  Module, as well as MegaCarts. The scores and options a game keeps in its cartridge are
+  saved in the card's `saves` folder. Tried on a Pi 5 with a test cartridge, not yet
+  with a game
+- Snapshots of 0.8.0 to 0.10.0 still open
 
 ## 0.10.0 – 2026-12-31
 

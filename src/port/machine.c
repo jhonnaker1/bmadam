@@ -9,7 +9,8 @@
  * The cartridge. Up to 32K is adamcore's own; a bigger one is a MegaCart
  * (the bank switched board of the big homebrew games): its last 16K bank
  * at 8000-BFFF, and at C000-FFFF the bank a read of FFC0-FFFF chose (the
- * low bits of the address), the first one at power on.
+ * low bits of the address), the first one at power on. Or it is one of
+ * Opcode's Super Game Cartridges, which supercart.c has.
  *
  * FujiNet: with "fujinet" on, adamcore listens for FujiNet-PC (on
  * "fujinet_port", 9997 as FujiNet-PC's own setting has it) through
@@ -48,6 +49,7 @@
 #include "core_state.h"
 #include "f18a.h"
 #include "h19.h"
+#include "supercart.h"
 #include "zlib.h"      /* crc32() */
 #include "machine.h"   /* adamcore's: its VDP and clocks, for the menu and tests */
 
@@ -73,10 +75,12 @@ static int restored;           /* from a snapshot: FujiNet mustn't start it agai
 
 #define CART_MAX (1024 * 1024)
 
-static uint8_t *cart;          /* a MegaCart's ROM */
+static uint8_t *cart;          /* a big one is whole 16K banks */
 static uint32_t cart_size;
 static unsigned cart_banks;     /* 16K banks */
 static unsigned cart_bank;      /* at C000-FFFF */
+static int cart_super;          /* not a MegaCart but Opcode's */
+static uint32_t cart_sum;       /* as it came: a Super Game Cartridge is written to */
 static char cart_path[600];
 
 static uint8_t mega_read(void *ud, uint16_t off, int commit)
@@ -103,13 +107,34 @@ static void mega_reset(void *ud)
 
 static const adamcore_cart_ops mega_ops = {mega_read, mega_write, mega_reset};
 
+static uint8_t super_read(void *ud, uint16_t off, int commit)
+{
+	(void) ud;
+	(void) commit;
+	return supercart_read(off);
+}
+
+static void super_write(void *ud, uint16_t off, uint8_t v)
+{
+	(void) ud;
+	supercart_write(off, v);
+}
+
+static void super_reset(void *ud)
+{
+	(void) ud;
+	supercart_reset();
+}
+
+static const adamcore_cart_ops super_ops = {super_read, super_write, super_reset};
+
 static void cart_install(void)
 {
 	if (core == NULL)
 		return;
 	if (cart_size > 0x8000) {
 		adamcore_cart_insert(core, NULL, 0);
-		adamcore_set_cart_ops(core, &mega_ops, NULL);
+		adamcore_set_cart_ops(core, cart_super ? &super_ops : &mega_ops, NULL);
 	} else {
 		adamcore_set_cart_ops(core, NULL, NULL);
 		adamcore_cart_insert(core, cart, cart_size);
@@ -122,9 +147,13 @@ int adam_cartridge_insert(const char *path)
 	long size;
 	uint8_t *data;
 	if (path == NULL) {
+		supercart_save(TRUE);
+		supercart_insert(NULL, 0);
 		free(cart);
 		cart = NULL;
 		cart_size = 0;
+		cart_sum = 0;
+		cart_super = FALSE;
 		cart_path[0] = '\0';
 		cart_install();
 		return 0;
@@ -139,7 +168,7 @@ int adam_cartridge_insert(const char *path)
 		fclose(f);
 		return -1;
 	}
-	/* A MegaCart is whole 16K banks; a plain cartridge as it is. */
+	/* A big one is whole 16K banks; a plain cartridge as it is. */
 	data = calloc(1, size > 0x8000 ? (size_t) (size + 0x3fff) / 0x4000 * 0x4000 : (size_t) size);
 	if (data == NULL || fread(data, 1, (size_t) size, f) != (size_t) size) {
 		fclose(f);
@@ -147,16 +176,27 @@ int adam_cartridge_insert(const char *path)
 		return -1;
 	}
 	fclose(f);
+	supercart_save(TRUE);
 	free(cart);
 	cart = data;
 	cart_size = (uint32_t) size;
 	cart_banks = size > 0x8000 ? (unsigned) ((size + 0x3fff) / 0x4000) : 0;
 	cart_bank = 0;
+	cart_sum = (uint32_t) crc32(0, cart, cart_size);
+	cart_super = cart_banks > 0 && supercart_is(cart, cart_banks * 0x4000);
+	supercart_insert(cart_super ? cart : NULL, cart_super ? cart_banks * 0x4000 : 0);
 	snprintf(cart_path, sizeof cart_path, "%s", path);
 	printf("BMAdam: cartridge %s (%ldK%s)\n", path, size / 1024,
-	       size > 0x8000 ? ", MegaCart" : "");
+	       cart_super ? ", Super Game Cartridge" : size > 0x8000 ? ", MegaCart" : "");
+	if (cart_super)
+		supercart_load(path, cart_sum);
 	cart_install();
 	return 0;
+}
+
+int adam_cartridge_save(int now)
+{
+	return supercart_save(now);
 }
 
 const char *adam_cartridge_path(void)
@@ -772,6 +812,9 @@ void adam_reset(int game, int power)
 	}
 	restored = FALSE;
 	starts++;
+	/* adamcore leaves the cartridge alone: it isn't told of a reset. A Super Game
+	   Cartridge starts only with its first bank where the console looks. */
+	supercart_reset();
 	adamcore_request_reset(core, game ? 1 : 0);
 	columns80_wait();
 }
@@ -869,6 +912,8 @@ void adam_state(struct snapshot_io *io)
 		f18a_state(io);
 	if (io->version >= 2)
 		core_modem_state(io, core);
+	if (io->version >= 5)
+		supercart_state(io);
 	if (io->way != SNAPSHOT_LOAD)
 		return;
 	cart_bank = cart_banks > 0 ? bank % cart_banks : 0;
@@ -878,7 +923,7 @@ void adam_state(struct snapshot_io *io)
 
 uint32_t adam_cartridge_sum(void)
 {
-	return cart != NULL ? (uint32_t) crc32(0, cart, cart_size) : 0;
+	return cart_sum;
 }
 
 uint32_t adam_expansion_rom_sum(void)

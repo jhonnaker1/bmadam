@@ -131,7 +131,7 @@ $(PICO9918_LIB): $(PICO9918_OBJS)
 	@$(AR) cr $@ $(PICO9918_OBJS)
 
 # Snapshots and printed pictures: zlib packs them, and has the check sums.
-src/port/machine.o src/port/machine.d src/port/snapshots.o src/port/snapshots.d src/port/paper.o src/port/paper.d: CFLAGS += -I $(ZLIB)
+src/port/machine.o src/port/machine.d src/port/snapshots.o src/port/snapshots.d src/port/paper.o src/port/paper.d src/port/supercart.o src/port/supercart.d: CFLAGS += -I $(ZLIB)
 
 src/port/f18a.o src/port/f18a.d: CFLAGS += $(PICO9918_DEFINES) $(PICO9918_INCLUDES)
 

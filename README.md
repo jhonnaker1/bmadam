@@ -42,7 +42,8 @@ it available; see the [third-party](docs/THIRD_PARTY.md) acknowledgements.
 - One or two hard drives (`.hdd` images) on Micro Innovations' IDE card, for AJM
   Software's hard disk system and TDOS
 - ColecoVision cartridges (`.col`, `.rom`, `.bin`), including the big
-  bank switched (MegaCart) homebrew games up to 1 MB
+  bank switched (MegaCart) homebrew games up to 1 MB, and Opcode's Super Game
+  Cartridges, with the scores they save
 - Disks, data packs and cartridges on the SD card or on up to three USB
   sticks (exFAT or FAT)
 - USB keyboards as the ADAM's keyboard (F1 to F6 its Smart Keys); USB
@@ -181,6 +182,7 @@ src/network.cpp, webui/    Ethernet / Wi-Fi and the web UI, from BMC64
 src/host.h                 What the kernel offers the emulator
 src/port/platform.c        The front end: the frame loop, settings, web UI requests
 src/port/machine.c         The ADAM on adamcore: cartridges (MegaCart), the drives
+src/port/supercart.c       Opcode's Super Game Cartridges, and what they save
 src/port/keymap.c          The PC's keyboard as the ADAM's
 src/port/input.c           Hand controllers: gamepads, GPIO joysticks, the keyboard
 src/port/printer.c, paper.c  What the ADAM prints, as text files and pictures

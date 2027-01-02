@@ -18,6 +18,7 @@ Documents folder, which has:
   harddisks/    hard drives (.hdd)
   cheats/       RetroArch's cheat files (.cht)
   snapshots/    snapshots (Ctrl+F12)
+  saves/        scores that games keep in their cartridge
   printouts/    what the ADAM prints
   openadam.cfg  settings
   openadam.log  the log of the last run
