@@ -5,6 +5,7 @@
 // tools/update/gen_update_manifest.py; do not edit.
 
 export const OFFICIAL_RELEASES = [
+  { tag: "v0.11.0", prerelease: false, sha256: "9aabfe3c55774cc6f9a5783ce9fb19d1eac116016bb87e2326873bb612ef2cf1" },
   { tag: "v0.10.0", prerelease: false, sha256: "9f6eab37d048a9ef8ff99620bbdfe96181599057230b4238c19d4cccc0eb5952" },
   { tag: "v0.9.0", prerelease: false, sha256: "17130e4997f90df28bb4d232d3f19ac0c740ba4b9da7d6412e424bf4cb48a9c4" },
   { tag: "v0.8.0", prerelease: false, sha256: "395864e4b9d686ad26f78e9361654671b3ab976d791dea1675daf7dffb461fa4" },
